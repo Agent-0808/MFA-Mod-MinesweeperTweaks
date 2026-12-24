@@ -23,6 +23,11 @@ namespace MinesweeperTweaks
             Flag = new Color(1f, 0xBF / 255f, 0f),
             Unrevealed = new Color(0f, 0f, 0f),
         };
+
+        // 14MV 存档与配置中的颜色是 sRGB；SpriteRenderer.color 由 Unity 自动转换，但 Shapes2D 的材质颜色
+        // 直接按线性值处理，写入 Shape 前需要手动做 sRGB -> Linear 转换，否则深色会被提亮
+        internal static Color ToUnity(Color srgb) =>
+            QualitySettings.activeColorSpace == ColorSpace.Linear ? srgb.linear : srgb;
     }
 
     // 读取 14 Minesweeper Variants 的本地存档配色

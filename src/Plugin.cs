@@ -433,9 +433,11 @@ namespace MinesweeperTweaks
                 t.localScale = scale;
                 changed = true;
             }
-            if (shape.settings.outlineColor != color)
+            // Shapes2D 的材质颜色直接按线性值处理，需把 sRGB 调色板转换后再写入
+            Color shapeColor = Palette.ToUnity(color);
+            if (shape.settings.outlineColor != shapeColor)
             {
-                shape.settings.outlineColor = color;
+                shape.settings.outlineColor = shapeColor;
                 changed = true;
             }
             if (changed)
