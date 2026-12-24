@@ -11,6 +11,8 @@ using UnityEngine;
 
 // ModSettings 通过程序集元数据获取 mod 名称（游戏词 ID）
 [assembly: AssemblyMetadata("MessageFromAliens.Name", "2e1 detrap de variant de modify ness")]
+// ModSettings 解锁提示：赢 1 道 geography 谜题、游戏解锁小游戏页后解锁，与 InterfaceTweaks 的扫雷设置一致
+[assembly: AssemblyMetadata("MessageFromAliens.Unlock", "[geography-riddle-1] 2e1 detrap de variant de modify ness")]
 
 namespace MinesweeperTweaks
 {
@@ -23,6 +25,9 @@ namespace MinesweeperTweaks
 
         private const string BoardPage = "2e1 detrap de variant";
         private const string LabelKey = "MessageFromAliens.Label";
+        private const string GateKey = "MessageFromAliens.Gate";
+        // 游戏自身的门令牌：赢 1 道 geography 谜题后解锁小游戏页，未解锁时 ModSettings 不显示本 mod 的设置
+        private const string Gate = "[geography-riddle-1]";
         // 页面坐标系：宽 24 列（x 从 -12 到 12），高 9 行（y 从 -6.75 到 6.75）
         private const float ScreenHalfWidth = 12f;
         private const float ScreenHalfHeight = 6.75f;
@@ -84,7 +89,7 @@ namespace MinesweeperTweaks
             _symbolScale = Config.Bind("general", "symbol_scale", 0.75f, new ConfigDescription(
                 "Scale of the minesweeper board's glyphs (1 = game default).",
                 new AcceptableValueRange<float>(0.1f, 2f),
-                new Dictionary<string, string> { [LabelKey] = "small symbol" }));
+                Tags("small symbol")));
             _background = Config.Bind("colors", "background", "", Described(
                 "Board backdrop color as RRGGBB. Leave empty to read it from the 14mv save.", "back color"));
             _foreground = Config.Bind("colors", "foreground", "", Described(
@@ -97,7 +102,11 @@ namespace MinesweeperTweaks
         }
 
         private static ConfigDescription Described(string description, string label) =>
-            new ConfigDescription(description, null, new Dictionary<string, string> { [LabelKey] = label });
+            new ConfigDescription(description, null, Tags(label));
+
+        // ModSettings 标签：显示名 + 解锁条件（游戏解锁小游戏页后才显示该设置）
+        private static Dictionary<string, string> Tags(string label) =>
+            new Dictionary<string, string> { [LabelKey] = label, [GateKey] = Gate };
 
         private static void OnSettingChanged(object sender, SettingChangedEventArgs args)
         {
