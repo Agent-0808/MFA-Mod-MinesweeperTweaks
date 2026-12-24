@@ -10,7 +10,7 @@ using Shapes2D;
 using UnityEngine;
 
 // ModSettings 通过程序集元数据获取 mod 名称（游戏词 ID）
-[assembly: AssemblyMetadata("MessageFromAliens.Name", "detrap color")]
+[assembly: AssemblyMetadata("MessageFromAliens.Name", "2e1 detrap de variant de modify ness")]
 
 namespace MinesweeperTweaks
 {
@@ -31,6 +31,7 @@ namespace MinesweeperTweaks
 
         private static ConfigEntry<bool> _enabled;
         private static ConfigEntry<string> _savePath;
+        private static ConfigEntry<float> _symbolScale;
         private static ConfigEntry<string> _background;
         private static ConfigEntry<string> _foreground;
         private static ConfigEntry<string> _flag;
@@ -48,6 +49,8 @@ namespace MinesweeperTweaks
         private static bool _saveErrorLogged;
         private static Shape _backdrop;
         private static readonly List<Shape> _cellBackdrops = new List<Shape>();
+        // 棋盘中已缩放的字形及其原始 localScale，下次重绘前恢复，避免影响复用的其它页面槽位
+        private static readonly Dictionary<AlienCharacter, Vector3> _scaledGlyphs = new Dictionary<AlienCharacter, Vector3>();
 
         private void Awake()
         {
@@ -78,6 +81,10 @@ namespace MinesweeperTweaks
             // 存档路径是文本设置，不在 ModSettings 中显示，只在 cfg 中配置
             _savePath = Config.Bind("general", "save_path", "",
                 "Path to 14 Minesweeper Variants' minevar_v2.save. Leave empty to auto-detect.");
+            _symbolScale = Config.Bind("general", "symbol_scale", 0.75f, new ConfigDescription(
+                "Scale of the minesweeper board's glyphs (1 = game default).",
+                new AcceptableValueRange<float>(0.1f, 2f),
+                new Dictionary<string, string> { [LabelKey] = "small symbol" }));
             _background = Config.Bind("colors", "background", "", Described(
                 "Board backdrop color as RRGGBB. Leave empty to read it from the 14mv save.", "back color"));
             _foreground = Config.Bind("colors", "foreground", "", Described(
@@ -96,6 +103,13 @@ namespace MinesweeperTweaks
         {
             if (args.ChangedSetting == _enabled)
             {
+                ApplyToCurrentPage();
+                return;
+            }
+            if (args.ChangedSetting == _symbolScale)
+            {
+                // 先还原旧比例，再按新值重新应用
+                RestoreGlyphScales();
                 ApplyToCurrentPage();
                 return;
             }
@@ -238,6 +252,7 @@ namespace MinesweeperTweaks
                     ac.sp.color = ac.alien_txt == "trap" ? _palette.Flag : _palette.Foreground;
                 }
             }
+            ApplyGlyphScale(glyphs);
             if (d.selected == null)
             {
                 return;
@@ -254,6 +269,42 @@ namespace MinesweeperTweaks
                 line.startColor = frame;
                 line.endColor = frame;
             }
+        }
+
+        // 仅缩小棋盘字形本身（sp），不影响边框、点击区域和翻译文字
+        private static void ApplyGlyphScale(List<AlienCharacter> glyphs)
+        {
+            if (glyphs == null)
+            {
+                return;
+            }
+            float scale = _symbolScale.Value;
+            foreach (AlienCharacter ac in glyphs)
+            {
+                if (ac == null || ac.sp == null)
+                {
+                    continue;
+                }
+                Transform spTransform = ac.sp.transform;
+                if (!_scaledGlyphs.TryGetValue(ac, out Vector3 original))
+                {
+                    original = spTransform.localScale;
+                    _scaledGlyphs[ac] = original;
+                }
+                spTransform.localScale = original * scale;
+            }
+        }
+
+        private static void RestoreGlyphScales()
+        {
+            foreach (KeyValuePair<AlienCharacter, Vector3> kv in _scaledGlyphs)
+            {
+                if (kv.Key != null && kv.Key.sp != null)
+                {
+                    kv.Key.sp.transform.localScale = kv.Value;
+                }
+            }
+            _scaledGlyphs.Clear();
         }
 
         private struct CellFrame
@@ -464,6 +515,12 @@ namespace MinesweeperTweaks
         [HarmonyPatch(typeof(Draw), nameof(Draw.UpdateText1))]
         private static class UpdateText1Patch
         {
+            private static void Prefix()
+            {
+                // 槽位是跨页面复用的，重绘前先还原上次缩放过的字形
+                RestoreGlyphScales();
+            }
+
             private static void Postfix(Draw __instance)
             {
                 OnPageDrawn(__instance);
