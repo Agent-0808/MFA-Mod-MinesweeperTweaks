@@ -1,0 +1,5 @@
+<Project>
+  <PropertyGroup>
+    <SteamLibraryDir>D:\SteamLibrary</SteamLibraryDir>
+  </PropertyGroup>
+</Project>

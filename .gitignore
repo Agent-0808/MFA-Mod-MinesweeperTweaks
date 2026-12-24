@@ -1,0 +1,10 @@
+bin/
+obj/
+dist/
+GamePaths.props
+.trae/
+*.user
+.vs/
+*.lnk
+*.zip
+*.exe
