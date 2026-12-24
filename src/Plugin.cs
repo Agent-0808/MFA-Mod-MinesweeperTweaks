@@ -1,4 +1,16 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
 using BepInEx;
+using BepInEx.Configuration;
+using BepInEx.Logging;
+using HarmonyLib;
+using Shapes2D;
+using UnityEngine;
+
+// ModSettings 通过程序集元数据获取 mod 名称（游戏词 ID）
+[assembly: AssemblyMetadata("MessageFromAliens.Name", "detrap color")]
 
 namespace MinesweeperTweaks
 {
@@ -8,5 +20,452 @@ namespace MinesweeperTweaks
         public const string Guid = "0808.messagefromaliens.minesweepertweaks";
         public const string Name = "MinesweeperTweaks";
         public const string Version = "0.1.0";
+
+        private const string BoardPage = "2e1 detrap de variant";
+        private const string LabelKey = "MessageFromAliens.Label";
+        // 页面坐标系：宽 24 列（x 从 -12 到 12），高 9 行（y 从 -6.75 到 6.75）
+        private const float ScreenHalfWidth = 12f;
+        private const float ScreenHalfHeight = 6.75f;
+        private const float BackdropZ = 2f;
+        private const float CellZ = 1.5f;
+
+        private static ConfigEntry<bool> _enabled;
+        private static ConfigEntry<string> _savePath;
+        private static ConfigEntry<string> _background;
+        private static ConfigEntry<string> _foreground;
+        private static ConfigEntry<string> _flag;
+        private static ConfigEntry<string> _unrevealed;
+
+        private static ManualLogSource _log;
+        private static Palette _savePalette = Palette.Default;
+        private static Palette _palette = Palette.Default;
+        private static Color? _overrideBackground;
+        private static Color? _overrideForeground;
+        private static Color? _overrideFlag;
+        private static Color? _overrideUnrevealed;
+        private static string _loadedSavePath;
+        private static DateTime _loadedSaveStamp;
+        private static bool _saveErrorLogged;
+        private static Shape _backdrop;
+        private static readonly List<Shape> _cellBackdrops = new List<Shape>();
+
+        private void Awake()
+        {
+            _log = Logger;
+            BindConfig();
+            ParseOverrides();
+            UpdateSave(force: true);
+            new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
+            Logger.LogInfo($"{Name} {Version} loaded");
+        }
+
+        private void LateUpdate()
+        {
+            try
+            {
+                UpdateBoardVisuals();
+            }
+            catch (Exception e)
+            {
+                _log?.LogError($"MinesweeperTweaks 棋盘背景更新失败：{e}");
+            }
+        }
+
+        private void BindConfig()
+        {
+            _enabled = Config.Bind("general", "enabled", true, Described(
+                "Apply the 14 Minesweeper Variants palette to the board area.", "detrap color"));
+            // 存档路径是文本设置，不在 ModSettings 中显示，只在 cfg 中配置
+            _savePath = Config.Bind("general", "save_path", "",
+                "Path to 14 Minesweeper Variants' minevar_v2.save. Leave empty to auto-detect.");
+            _background = Config.Bind("colors", "background", "", Described(
+                "Board backdrop color as RRGGBB. Leave empty to read it from the 14mv save.", "back color"));
+            _foreground = Config.Bind("colors", "foreground", "", Described(
+                "Board foreground color as RRGGBB. Leave empty to read it from the 14mv save.", "word color"));
+            _flag = Config.Bind("colors", "flag", "", Described(
+                "Board trap mark color as RRGGBB. Leave empty to read it from the 14mv save.", "trap color"));
+            _unrevealed = Config.Bind("colors", "unrevealed", "", Described(
+                "Unrevealed cell color as RRGGBB. Leave empty to read it from the 14mv save.", "hide color"));
+            Config.SettingChanged += OnSettingChanged;
+        }
+
+        private static ConfigDescription Described(string description, string label) =>
+            new ConfigDescription(description, null, new Dictionary<string, string> { [LabelKey] = label });
+
+        private static void OnSettingChanged(object sender, SettingChangedEventArgs args)
+        {
+            if (args.ChangedSetting == _enabled)
+            {
+                ApplyToCurrentPage();
+                return;
+            }
+            if (args.ChangedSetting == _background || args.ChangedSetting == _foreground || args.ChangedSetting == _flag
+                || args.ChangedSetting == _unrevealed)
+            {
+                ParseOverrides();
+                RebuildPalette();
+                ApplyToCurrentPage();
+                return;
+            }
+            if (args.ChangedSetting == _savePath)
+            {
+                UpdateSave(force: true);
+                ApplyToCurrentPage();
+            }
+        }
+
+        private static void ParseOverrides()
+        {
+            _overrideBackground = ParseOverride(_background.Value, "colors.background");
+            _overrideForeground = ParseOverride(_foreground.Value, "colors.foreground");
+            _overrideFlag = ParseOverride(_flag.Value, "colors.flag");
+            _overrideUnrevealed = ParseOverride(_unrevealed.Value, "colors.unrevealed");
+        }
+
+        private static Color? ParseOverride(string value, string name)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return null;
+            }
+            if (PaletteLoader.TryParseHex(value, out Color color))
+            {
+                return color;
+            }
+            _log?.LogWarning($"{name}: 无法解析颜色 '{value}'，改为跟随 14MV 存档");
+            return null;
+        }
+
+        // 存档文件变化（或路径变化）时重读；首次调用用 force 强制读取
+        private static void UpdateSave(bool force)
+        {
+            string path = PaletteLoader.ResolveSavePath(_savePath.Value);
+            DateTime stamp = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
+            if (!force && path == _loadedSavePath && stamp == _loadedSaveStamp)
+            {
+                return;
+            }
+            _loadedSavePath = path;
+            _loadedSaveStamp = stamp;
+            if (PaletteLoader.TryLoadSave(path, out Palette save, out string error))
+            {
+                _savePalette = save;
+                _saveErrorLogged = false;
+            }
+            else
+            {
+                _savePalette = Palette.Default;
+                if (!_saveErrorLogged)
+                {
+                    _log?.LogWarning($"{error}；使用 14MV 默认配色");
+                    _saveErrorLogged = true;
+                }
+            }
+            RebuildPalette();
+        }
+
+        private static void RebuildPalette()
+        {
+            _palette = new Palette
+            {
+                Background = _overrideBackground ?? _savePalette.Background,
+                Foreground = _overrideForeground ?? _savePalette.Foreground,
+                Flag = _overrideFlag ?? _savePalette.Flag,
+                Unrevealed = _overrideUnrevealed ?? _savePalette.Unrevealed,
+            };
+        }
+
+        private static void ApplyToCurrentPage()
+        {
+            Draw d = Global.manager;
+            if (d == null)
+            {
+                return;
+            }
+            try
+            {
+                if (d.current_page == BoardPage)
+                {
+                    if (_enabled.Value && MV.current_variant != "")
+                    {
+                        RecolorBoard(d);
+                    }
+                    else if (!_enabled.Value)
+                    {
+                        // 关闭总开关后重绘棋盘，恢复游戏原色
+                        d.UpdateText("a");
+                    }
+                }
+                UpdateBoardVisuals();
+            }
+            catch (Exception e)
+            {
+                _log?.LogError($"MinesweeperTweaks 刷新失败：{e}");
+            }
+        }
+
+        private static void OnPageDrawn(Draw d)
+        {
+            try
+            {
+                if (_enabled != null && _enabled.Value && d.current_page == BoardPage)
+                {
+                    UpdateSave(force: false);
+                    // 变体选择界面没有棋盘，不做任何改色
+                    if (MV.current_variant != "")
+                    {
+                        RecolorBoard(d);
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                _log?.LogError($"MinesweeperTweaks 绘制失败：{e}");
+            }
+        }
+
+        private static void RecolorBoard(Draw d)
+        {
+            List<AlienCharacter> glyphs = d.alien_right_text_down;
+            if (glyphs != null)
+            {
+                foreach (AlienCharacter ac in glyphs)
+                {
+                    if (ac == null || ac.sp == null || !ac.gameObject.activeInHierarchy)
+                    {
+                        continue;
+                    }
+                    ac.sp.color = ac.alien_txt == "trap" ? _palette.Flag : _palette.Foreground;
+                }
+            }
+            if (d.selected == null)
+            {
+                return;
+            }
+            // 棋盘页对局中 Draw.selected 只包含 5×5 格子的边框（5 个顶点的 LineRenderer）
+            Color frame = _palette.Foreground;
+            frame.a = 0.25f * _palette.Foreground.a;
+            foreach (LineRenderer line in d.selected)
+            {
+                if (line == null || line.positionCount != 5)
+                {
+                    continue;
+                }
+                line.startColor = frame;
+                line.endColor = frame;
+            }
+        }
+
+        private struct CellFrame
+        {
+            public Vector2 Center;
+            public Vector2 Size;
+        }
+
+        // 棋盘页右下区域（水平分隔线以下、竖直分隔线右侧）整体铺 14MV 背景色，上方文字说明区保持游戏原主题
+        private static void UpdateBoardVisuals()
+        {
+            Draw d = Global.manager;
+            if (d == null || !_enabled.Value || d.current_page != BoardPage || MV.current_variant == "")
+            {
+                HideBoardVisuals();
+                return;
+            }
+            float top = ScreenHalfHeight - 1.5f * (d.right_text_up_line + 1);
+            Vector2 panelCenter = new Vector2(ScreenHalfWidth * 0.5f, (top - ScreenHalfHeight) * 0.5f);
+            Vector2 panelSize = new Vector2(ScreenHalfWidth, top + ScreenHalfHeight);
+            if (_backdrop == null)
+            {
+                _backdrop = CreateShape(d, "MinesweeperTweaks Backdrop");
+            }
+            ApplyShape(_backdrop, panelCenter, panelSize, BackdropZ, _palette.Background);
+            UpdateCellBackdrops(d);
+        }
+
+        // 未翻开/标记的格子（current_board <= -2）使用 14MV 的未翻开格底色
+        private static void UpdateCellBackdrops(Draw d)
+        {
+            List<CellFrame> frames = CollectCellFrames(d);
+            int used = 0;
+            if (frames.Count == 25 && MV.current_board != null && MV.current_board.Length == 25)
+            {
+                int[] cols = RankCells(frames, f => f.Center.x, true);
+                int[] rows = RankCells(frames, f => f.Center.y, false);
+                for (int i = 0; i < frames.Count; i++)
+                {
+                    int row = rows[i];
+                    int col = cols[i];
+                    if (row < 0 || row >= 5 || col < 0 || col >= 5)
+                    {
+                        continue;
+                    }
+                    if (MV.current_board[row * 5 + col] > -2)
+                    {
+                        continue;
+                    }
+                    Shape shape = GetCellShape(d, used);
+                    if (shape == null)
+                    {
+                        continue;
+                    }
+                    used++;
+                    ApplyShape(shape, frames[i].Center, frames[i].Size, CellZ, _palette.Unrevealed);
+                }
+            }
+            for (int i = used; i < _cellBackdrops.Count; i++)
+            {
+                Shape shape = _cellBackdrops[i];
+                if (shape != null && shape.gameObject.activeSelf)
+                {
+                    shape.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        // 取 25 个格子边框的实际位置和大小，兼容 InterfaceTweaks 的紧凑/居中布局调整
+        private static List<CellFrame> CollectCellFrames(Draw d)
+        {
+            List<CellFrame> frames = new List<CellFrame>();
+            if (d.selected == null)
+            {
+                return frames;
+            }
+            foreach (LineRenderer line in d.selected)
+            {
+                if (line == null || line.positionCount != 5)
+                {
+                    continue;
+                }
+                Vector2 p = line.GetPosition(0);
+                Vector2 min = p;
+                Vector2 max = p;
+                for (int i = 1; i < 5; i++)
+                {
+                    p = line.GetPosition(i);
+                    min = Vector2.Min(min, p);
+                    max = Vector2.Max(max, p);
+                }
+                frames.Add(new CellFrame { Center = (min + max) * 0.5f, Size = max - min });
+            }
+            return frames;
+        }
+
+        // 按坐标排序得到每个格子边框所在的列/行（从 0 起）
+        private static int[] RankCells(List<CellFrame> frames, Func<CellFrame, float> selector, bool ascending)
+        {
+            int[] order = new int[frames.Count];
+            for (int i = 0; i < order.Length; i++)
+            {
+                order[i] = i;
+            }
+            Array.Sort(order, (a, b) =>
+            {
+                float va = selector(frames[a]);
+                float vb = selector(frames[b]);
+                return ascending ? va.CompareTo(vb) : vb.CompareTo(va);
+            });
+            int[] ranks = new int[frames.Count];
+            int rank = -1;
+            float prev = 0f;
+            bool first = true;
+            foreach (int index in order)
+            {
+                float value = selector(frames[index]);
+                if (first || Mathf.Abs(value - prev) > 0.01f)
+                {
+                    rank++;
+                    prev = value;
+                    first = false;
+                }
+                ranks[index] = rank;
+            }
+            return ranks;
+        }
+
+        private static Shape GetCellShape(Draw d, int index)
+        {
+            while (_cellBackdrops.Count <= index)
+            {
+                Shape shape = CreateShape(d, $"MinesweeperTweaks Cell {_cellBackdrops.Count}");
+                if (shape == null)
+                {
+                    return null;
+                }
+                _cellBackdrops.Add(shape);
+            }
+            return _cellBackdrops[index];
+        }
+
+        // 沿用游戏自身的 Shapes2D 矩形填充，z 越大越靠后（字形与边框在 z=0）
+        private static Shape CreateShape(Draw d, string objectName)
+        {
+            Shape shape = d.DrawRect(1f, 1f, new Vector3(0f, 0f, BackdropZ), 0, fill: true);
+            if (shape == null)
+            {
+                return null;
+            }
+            shape.gameObject.name = objectName;
+            shape.gameObject.SetActive(false);
+            return shape;
+        }
+
+        private static void ApplyShape(Shape shape, Vector2 center, Vector2 size, float z, Color color)
+        {
+            if (shape == null)
+            {
+                return;
+            }
+            bool wasActive = shape.gameObject.activeSelf;
+            if (!wasActive)
+            {
+                shape.gameObject.SetActive(true);
+            }
+            bool changed = !wasActive;
+            Transform t = shape.transform;
+            Vector3 position = new Vector3(center.x, center.y, z);
+            if (t.position != position)
+            {
+                t.position = position;
+            }
+            Vector3 scale = new Vector3(size.x, size.y, 1f);
+            if (t.localScale != scale)
+            {
+                t.localScale = scale;
+                changed = true;
+            }
+            if (shape.settings.outlineColor != color)
+            {
+                shape.settings.outlineColor = color;
+                changed = true;
+            }
+            if (changed)
+            {
+                shape.ComputeAndApply();
+            }
+        }
+
+        private static void HideBoardVisuals()
+        {
+            if (_backdrop != null && _backdrop.gameObject.activeSelf)
+            {
+                _backdrop.gameObject.SetActive(false);
+            }
+            foreach (Shape shape in _cellBackdrops)
+            {
+                if (shape != null && shape.gameObject.activeSelf)
+                {
+                    shape.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        [HarmonyPatch(typeof(Draw), nameof(Draw.UpdateText1))]
+        private static class UpdateText1Patch
+        {
+            private static void Postfix(Draw __instance)
+            {
+                OnPageDrawn(__instance);
+            }
+        }
     }
 }
