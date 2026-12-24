@@ -24,6 +24,8 @@ namespace MinesweeperTweaks
         public const string Version = "0.1.0";
 
         private const string BoardPage = "2e1 detrap de variant";
+        // 答错后游戏在左栏显示的正确答案页标题（游戏词 ID）
+        private const string SolutionTitle = "correct answer";
         private const string LabelKey = "MessageFromAliens.Label";
         private const string GateKey = "MessageFromAliens.Gate";
         // 游戏自身的门令牌：赢 1 道 geography 谜题后解锁小游戏页，未解锁时 ModSettings 不显示本 mod 的设置
@@ -41,6 +43,8 @@ namespace MinesweeperTweaks
         private static ConfigEntry<string> _foreground;
         private static ConfigEntry<string> _flag;
         private static ConfigEntry<string> _unrevealed;
+        private static ConfigEntry<string> _hint;
+        private static ConfigEntry<string> _error;
 
         private static ManualLogSource _log;
         private static Palette _savePalette = Palette.Default;
@@ -49,10 +53,13 @@ namespace MinesweeperTweaks
         private static Color? _overrideForeground;
         private static Color? _overrideFlag;
         private static Color? _overrideUnrevealed;
+        private static Color? _overrideHint;
+        private static Color? _overrideError;
         private static string _loadedSavePath;
         private static DateTime _loadedSaveStamp;
         private static bool _saveErrorLogged;
         private static Shape _backdrop;
+        private static Shape _solutionBackdrop;
         private static readonly List<Shape> _cellBackdrops = new List<Shape>();
         // 棋盘中已缩放的字形及其原始 localScale，下次重绘前恢复，避免影响复用的其它页面槽位
         private static readonly Dictionary<AlienCharacter, Vector3> _scaledGlyphs = new Dictionary<AlienCharacter, Vector3>();
@@ -72,6 +79,7 @@ namespace MinesweeperTweaks
             try
             {
                 UpdateBoardVisuals();
+                UpdateSolutionBackdrop();
             }
             catch (Exception e)
             {
@@ -98,6 +106,10 @@ namespace MinesweeperTweaks
                 "Board trap mark color as RRGGBB. Leave empty to read it from the 14mv save.", "trap color"));
             _unrevealed = Config.Bind("colors", "unrevealed", "", Described(
                 "Unrevealed cell color as RRGGBB. Leave empty to read it from the 14mv save.", "hide color"));
+            _hint = Config.Bind("colors", "hint", "", Described(
+                "Non-mine (no) mark color as RRGGBB. Leave empty to read it from the 14mv save.", "safe color"));
+            _error = Config.Bind("colors", "error", "", Described(
+                "Wrong mark color as RRGGBB. Leave empty to read it from the 14mv save.", "wrong color"));
             Config.SettingChanged += OnSettingChanged;
         }
 
@@ -123,7 +135,7 @@ namespace MinesweeperTweaks
                 return;
             }
             if (args.ChangedSetting == _background || args.ChangedSetting == _foreground || args.ChangedSetting == _flag
-                || args.ChangedSetting == _unrevealed)
+                || args.ChangedSetting == _unrevealed || args.ChangedSetting == _hint || args.ChangedSetting == _error)
             {
                 ParseOverrides();
                 RebuildPalette();
@@ -143,6 +155,8 @@ namespace MinesweeperTweaks
             _overrideForeground = ParseOverride(_foreground.Value, "colors.foreground");
             _overrideFlag = ParseOverride(_flag.Value, "colors.flag");
             _overrideUnrevealed = ParseOverride(_unrevealed.Value, "colors.unrevealed");
+            _overrideHint = ParseOverride(_hint.Value, "colors.hint");
+            _overrideError = ParseOverride(_error.Value, "colors.error");
         }
 
         private static Color? ParseOverride(string value, string name)
@@ -195,6 +209,8 @@ namespace MinesweeperTweaks
                 Foreground = _overrideForeground ?? _savePalette.Foreground,
                 Flag = _overrideFlag ?? _savePalette.Flag,
                 Unrevealed = _overrideUnrevealed ?? _savePalette.Unrevealed,
+                Hint = _overrideHint ?? _savePalette.Hint,
+                Error = _overrideError ?? _savePalette.Error,
             };
         }
 
@@ -209,17 +225,22 @@ namespace MinesweeperTweaks
             {
                 if (d.current_page == BoardPage)
                 {
-                    if (_enabled.Value && MV.current_variant != "")
+                    if (_enabled.Value)
                     {
-                        RecolorBoard(d);
+                        if (MV.current_variant != "")
+                        {
+                            RecolorBoard(d);
+                        }
+                        RecolorSolution(d);
                     }
-                    else if (!_enabled.Value)
+                    else
                     {
-                        // 关闭总开关后重绘棋盘，恢复游戏原色
+                        // 关闭总开关后重绘棋盘与左栏，恢复游戏原色
                         d.UpdateText("a");
                     }
                 }
                 UpdateBoardVisuals();
+                UpdateSolutionBackdrop();
             }
             catch (Exception e)
             {
@@ -239,6 +260,7 @@ namespace MinesweeperTweaks
                     {
                         RecolorBoard(d);
                     }
+                    RecolorSolution(d);
                 }
             }
             catch (Exception e)
@@ -252,13 +274,14 @@ namespace MinesweeperTweaks
             List<AlienCharacter> glyphs = d.alien_right_text_down;
             if (glyphs != null)
             {
+                bool failed = MV.state == "fail";
                 foreach (AlienCharacter ac in glyphs)
                 {
                     if (ac == null || ac.sp == null || !ac.gameObject.activeInHierarchy)
                     {
                         continue;
                     }
-                    ac.sp.color = ac.alien_txt == "trap" ? _palette.Flag : _palette.Foreground;
+                    ac.sp.color = MarkColor(ac, failed, solution: false);
                 }
             }
             ApplyGlyphScale(glyphs);
@@ -278,6 +301,69 @@ namespace MinesweeperTweaks
                 line.startColor = frame;
                 line.endColor = frame;
             }
+        }
+
+        // 棋盘与左栏答案的字形颜色：trap 用旗标色、数字/space 用前景色；
+        // 左栏答案的 no 用提示色以便与数字区分，右侧棋盘的 no 保持前景色；
+        // 失败状态下玩家放错的 trap/no 用错误色
+        private static Color MarkColor(AlienCharacter ac, bool failed, bool solution)
+        {
+            string text = ac.alien_txt;
+            if (failed && (text == "trap" || text == "no") && MV.isMine2 != null)
+            {
+                int index = ac.line * 5 + ac.line_x;
+                if (index >= 0 && index < MV.isMine2.Length)
+                {
+                    bool wrong = text == "trap" ? !MV.isMine2[index] : MV.isMine2[index];
+                    if (wrong)
+                    {
+                        return _palette.Error;
+                    }
+                }
+            }
+            if (text == "trap")
+            {
+                return _palette.Flag;
+            }
+            return solution && text == "no" ? _palette.Hint : _palette.Foreground;
+        }
+
+        // 答错后左栏显示的“正确答案”也使用 14MV 配色，覆盖 SyntaxTint 的词性染色
+        private static void RecolorSolution(Draw d)
+        {
+            if (!ShowsSolution(d) || d.alien_left_text == null)
+            {
+                return;
+            }
+            foreach (AlienCharacter ac in d.alien_left_text)
+            {
+                if (ac == null || ac.sp == null || !ac.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+                ac.sp.color = MarkColor(ac, failed: false, solution: true);
+            }
+        }
+
+        // 左栏当前页是正确答案：历史记录与当前标题都为 correct answer（与 InterfaceTweaks 的判断一致）
+        private static bool ShowsSolution(Draw d)
+        {
+            if (d.currenttext < 0 || d.text_history == null || d.currenttext >= d.text_history.Count
+                || !d.text_history[d.currenttext].StartsWith(SolutionTitle + "&", StringComparison.Ordinal)
+                || d.alien_left_title == null)
+            {
+                return false;
+            }
+            string title = "";
+            foreach (AlienCharacter ac in d.alien_left_title)
+            {
+                if (ac == null || !ac.gameObject.activeInHierarchy || ac.sector != "lefttitle")
+                {
+                    continue;
+                }
+                title = title == "" ? ac.alien_txt : title + " " + ac.alien_txt;
+            }
+            return title == SolutionTitle;
         }
 
         // 仅缩小棋盘字形本身（sp），不影响边框、点击区域和翻译文字
@@ -340,6 +426,25 @@ namespace MinesweeperTweaks
             }
             ApplyShape(_backdrop, panelCenter, panelSize, BackdropZ, _palette.Background);
             UpdateCellBackdrops(d);
+        }
+
+        // 答错显示正确答案时，给左栏整块区域铺 14MV 背景色，其余页面不显示
+        private static void UpdateSolutionBackdrop()
+        {
+            Draw d = Global.manager;
+            if (d == null || !_enabled.Value || d.current_page != BoardPage || !ShowsSolution(d))
+            {
+                if (_solutionBackdrop != null && _solutionBackdrop.gameObject.activeSelf)
+                {
+                    _solutionBackdrop.gameObject.SetActive(false);
+                }
+                return;
+            }
+            if (_solutionBackdrop == null)
+            {
+                _solutionBackdrop = CreateShape(d, "MinesweeperTweaks Solution Backdrop");
+            }
+            ApplyShape(_solutionBackdrop, new Vector2(-ScreenHalfWidth * 0.5f, 0f), new Vector2(ScreenHalfWidth, ScreenHalfHeight * 2f), BackdropZ, _palette.Background);
         }
 
         // 未翻开/标记的格子（current_board <= -2）使用 14MV 的未翻开格底色

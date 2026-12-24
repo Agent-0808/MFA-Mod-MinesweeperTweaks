@@ -15,9 +15,10 @@
 ## 功能
 
 - 修改对局中棋盘页的右下区域为 14MV 配色，其他部分保持 MFA 原主题。
+- 答错后左侧面板显示的“正确答案”也使用 14MV 配色。
 - 缩小棋盘中符号大小
 - 默认读取 14MV 存档 `minevar_v2.save` 的 `Options` 配色；在 14MV 里改色后重新进入棋盘页即可生效，无需重启 MFA。
-- 支持用 `.cfg` 覆盖背景、前景、旗标、未翻开格四个颜色，并可用 `symbol_scale` 缩放棋盘字形。
+- 支持用 `.cfg` 覆盖背景、前景、旗标、未翻开格、提示色、错误色六个颜色，并可用 `symbol_scale` 缩放棋盘字形。
 - 可选联动 [Mod Settings](https://github.com/sparr/messagefromaliens-mod-ModSettings)，所有选项都可以在游戏内实时调整并立即生效。
 - 建议配合 [Interface Tweaks](https://github.com/sparr/messagefromaliens-mod-InterfaceTweaks) 的扫雷相关功能（紧凑棋盘 `compact board`、居中棋盘 `center board`）一起使用
 - 与 [CustomTheme](https://github.com/Agent-0808/MFA-Mod-CustomTheme) 兼容：不修改全局前景/背景色与相机背景。
@@ -29,14 +30,17 @@
 
 ## 颜色映射
 
-| 棋盘元素             | 颜色来源                  | 配置项                   |
-| ---------------- | --------------------- | --------------------- |
-| 右下棋盘区域底板（已翻开格透出） | `BackgroundColor`     | `[colors] background` |
-| 未翻开/标记格底色        | `UnrevealedCellColor` | `[colors] unrevealed` |
-| 棋盘字形与边框          | `ForegroundColor`     | `[colors] foreground` |
-| `trap`（旗标）字形     | `FlagColor`           | `[colors] flag`       |
+| 棋盘元素                       | 颜色来源                  | 配置项                   |
+| -------------------------- | --------------------- | --------------------- |
+| 右下棋盘区域底板（已翻开格透出）           | `BackgroundColor`     | `[colors] background` |
+| 左栏答案底板（显示 `correct answer` 时） | `BackgroundColor`     | `[colors] background` |
+| 未翻开/标记格底色                  | `UnrevealedCellColor` | `[colors] unrevealed` |
+| 棋盘数字/`space`/`no` 字形与边框   | `ForegroundColor`     | `[colors] foreground` |
+| `trap`（旗标）字形               | `FlagColor`           | `[colors] flag`       |
+| 左栏答案中的 `no`（非雷）字形         | `HintColor`           | `[colors] hint`       |
+| 失败时放错的标记                   | `ErrorColor`          | `[colors] error`      |
 
-存档缺失、字段缺失或解析失败时回退到 14MV 默认值（背景 `#373737`、前景 `#FFFFFF`、旗标 `#FFBF00`、未翻开格 `#000000`），仅在日志中警告一次。
+存档缺失、字段缺失或解析失败时回退到 14MV 默认值（背景 `#373737`、前景 `#FFFFFF`、旗标 `#FFBF00`、未翻开格 `#000000`、提示色 `#009800`、错误色 `#FF0000`），仅在日志中警告一次。
 
 ## 安装
 
@@ -53,7 +57,7 @@
 - `[general] enabled`：总开关，默认 `true`（Mod Settings 标签 `detrap color`）。
 - `[general] save_path`：14MV 存档路径，留空自动探测（`%APPDATA%\Godot\app_userdata\Minesweeper Variants\minevar_v2.save`，也兼容 Linux 与 macOS 路径）。
 - `[general] symbol_scale`：棋盘字形缩放比例，默认 `0.75`，范围 `0.1`～`2`（Mod Settings 标签 `small symbol`），只影响棋盘字形，不影响边框和点击区域。
-- `[colors] background` / `foreground` / `flag` / `unrevealed`：十六进制 `RRGGBB`，留空跟随 14MV 存档，填写则覆盖（Mod Settings 标签 `back color` / `word color` / `trap color` / `hide color`）。
+- `[colors] background` / `foreground` / `flag` / `unrevealed` / `hint` / `error`：十六进制 `RRGGBB`，留空跟随 14MV 存档，填写则覆盖（Mod Settings 标签 `back color` / `word color` / `trap color` / `hide color` / `safe color` / `wrong color`）。
 
 ```ini
 [general]
@@ -66,6 +70,8 @@ background =
 foreground =
 flag =
 unrevealed =
+hint =
+error =
 ```
 
 ## 相关项目

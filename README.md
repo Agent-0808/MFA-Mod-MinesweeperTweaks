@@ -15,9 +15,10 @@ wow. such identical. very exact. much same. wow.
 ## Features
 
 - Recolors the bottom-right area of the board page during a round to the 14MV palette; everything else keeps the original MFA theme.
+- The "correct answer" shown in the left panel after a wrong answer also uses the 14MV palette.
 - Shrinks the glyphs on the board.
-- Reads `BackgroundColor`, `ForegroundColor`, `FlagColor` and `UnrevealedCellColor` from `Options` in 14MV's `minevar_v2.save` by default; changing colors in 14MV takes effect the next time you enter the board page, with no restart of MFA needed.
-- Supports overriding the four colors (background, foreground, flag, unrevealed) in `.cfg`, and scaling the board glyphs with `symbol_scale`.
+- Reads `BackgroundColor`, `ForegroundColor`, `FlagColor`, `UnrevealedCellColor`, `HintColor` and `ErrorColor` from `Options` in 14MV's `minevar_v2.save` by default; changing colors in 14MV takes effect the next time you enter the board page, with no restart of MFA needed.
+- Supports overriding the six colors (background, foreground, flag, unrevealed, hint, error) in `.cfg`, and scaling the board glyphs with `symbol_scale`.
 - Optional [Mod Settings](https://github.com/sparr/messagefromaliens-mod-ModSettings) integration: all options can be adjusted in-game and apply immediately.
 - Best paired with the minesweeper features of [Interface Tweaks](https://github.com/sparr/messagefromaliens-mod-InterfaceTweaks) (compact board, center board).
 - Compatible with [CustomTheme](https://github.com/Agent-0808/MFA-Mod-CustomTheme): does not touch the global foreground/background colors or the camera background.
@@ -32,11 +33,14 @@ After completing 1 geography test, the game announces and unlocks "14 Minesweepe
 | Board element                                                         | Color source          | Setting               |
 | --------------------------------------------------------------------- | --------------------- | --------------------- |
 | Backdrop of the bottom-right board area (revealed cells show through) | `BackgroundColor`     | `[colors] background` |
+| Left-panel backdrop while showing `correct answer`                    | `BackgroundColor`     | `[colors] background` |
 | Unrevealed/flagged cell background                                    | `UnrevealedCellColor` | `[colors] unrevealed` |
-| Board glyphs and cell borders                                         | `ForegroundColor`     | `[colors] foreground` |
+| Number/`space`/`no` glyphs and cell borders                           | `ForegroundColor`     | `[colors] foreground` |
 | `trap` (flag) glyphs                                                  | `FlagColor`           | `[colors] flag`       |
+| `no` (non-mine) glyphs in the left-panel answer                       | `HintColor`           | `[colors] hint`       |
+| Wrong marks on a failed board                                         | `ErrorColor`          | `[colors] error`      |
 
-If the save is missing, fields are missing, or parsing fails, the mod falls back to the 14MV defaults (background `#373737`, foreground `#FFFFFF`, flag `#FFBF00`, unrevealed cell `#000000`) and logs a warning once.
+If the save is missing, fields are missing, or parsing fails, the mod falls back to the 14MV defaults (background `#373737`, foreground `#FFFFFF`, flag `#FFBF00`, unrevealed cell `#000000`, hint `#009800`, error `#FF0000`) and logs a warning once.
 
 ## Installation
 
@@ -53,7 +57,7 @@ On first launch the mod generates `BepInEx/config/0808.messagefromaliens.mineswe
 - `[general] enabled`: master switch, default `true` (Mod Settings label `detrap color`).
 - `[general] save_path`: path to 14MV's save; leave empty to auto-detect (`%APPDATA%\Godot\app_userdata\Minesweeper Variants\minevar_v2.save`, Linux and macOS paths are also supported).
 - `[general] symbol_scale`: scale of the board glyphs, default `0.75`, range `0.1`–`2` (Mod Settings label `small symbol`); only affects board glyphs, not borders or click areas.
-- `[colors] background` / `foreground` / `flag` / `unrevealed`: hex `RRGGBB`; leave empty to follow the 14MV save, or fill in to override (Mod Settings labels `back color` / `word color` / `trap color` / `hide color`).
+- `[colors] background` / `foreground` / `flag` / `unrevealed` / `hint` / `error`: hex `RRGGBB`; leave empty to follow the 14MV save, or fill in to override (Mod Settings labels `back color` / `word color` / `trap color` / `hide color` / `safe color` / `wrong color`).
 
 ```ini
 [general]
@@ -66,6 +70,8 @@ background =
 foreground =
 flag =
 unrevealed =
+hint =
+error =
 ```
 
 ## Related projects

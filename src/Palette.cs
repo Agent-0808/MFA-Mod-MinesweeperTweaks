@@ -15,6 +15,8 @@ namespace MinesweeperTweaks
         internal Color Foreground;
         internal Color Flag;
         internal Color Unrevealed;
+        internal Color Hint;
+        internal Color Error;
 
         internal static readonly Palette Default = new Palette
         {
@@ -22,6 +24,8 @@ namespace MinesweeperTweaks
             Foreground = new Color(1f, 1f, 1f),
             Flag = new Color(1f, 0xBF / 255f, 0f),
             Unrevealed = new Color(0f, 0f, 0f),
+            Hint = new Color(0f, 0x98 / 255f, 0f),
+            Error = new Color(1f, 0f, 0f),
         };
 
         // 14MV 存档与配置中的颜色是 sRGB；SpriteRenderer.color 由 Unity 自动转换，但 Shapes2D 的材质颜色
@@ -109,6 +113,8 @@ namespace MinesweeperTweaks
                 ReadColor(options["ForegroundColor"], ref palette.Foreground);
                 ReadColor(options["FlagColor"], ref palette.Flag);
                 ReadColor(options["UnrevealedCellColor"], ref palette.Unrevealed);
+                ReadColor(options["HintColor"], ref palette.Hint);
+                ReadColor(options["ErrorColor"], ref palette.Error);
                 return true;
             }
             catch (Exception e)
