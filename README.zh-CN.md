@@ -1,0 +1,85 @@
+# MinesweeperTweaks
+
+为 [Message From Aliens](https://store.steampowered.com/app/1858720/Message_From_Aliens/) 提供 [BepInEx 5](https://github.com/BepInEx/BepInEx) 插件，把游戏内“14 扫雷变体”小游戏的棋盘换成 [14 Minesweeper Variants](https://store.steampowered.com/app/1865060/14_Minesweeper_Variants/) 的配色，并默认读取你本地 14MV 存档里的配色，也支持手动覆盖。
+
+[English](README.md)
+
+| Message From Aliens                              | 14 Minesweeper Variants                         |
+| ------------------------------------------------ | ----------------------------------------------- |
+| ![MFA 中的扫雷棋盘](.github/imgs/mfa-board.jpg) | ![14MV 中的棋盘](.github/imgs/14mv-board.jpg) |
+
+> 图里同时启用了 [CustomTheme](https://github.com/Agent-0808/MFA-Mod-CustomTheme)（背景色）、[SyntaxTint](https://github.com/Agent-0808/MFA-Mod-SyntaxTint)（词性高亮）和 [Interface Tweaks](https://github.com/sparr/messagefromaliens-mod-InterfaceTweaks)（棋盘紧凑与居中布局）
+
+哇袄，太一样了
+
+## 功能
+
+- 修改对局中棋盘页的右下区域为 14MV 配色，其他部分保持 MFA 原主题。
+- 缩小棋盘中符号大小
+- 默认读取 14MV 存档 `minevar_v2.save` 的 `Options` 配色；在 14MV 里改色后重新进入棋盘页即可生效，无需重启 MFA。
+- 支持用 `.cfg` 覆盖背景、前景、旗标、未翻开格四个颜色，并可用 `symbol_scale` 缩放棋盘字形。
+- 可选联动 [Mod Settings](https://github.com/sparr/messagefromaliens-mod-ModSettings)，所有选项都可以在游戏内实时调整并立即生效。
+- 建议配合 [Interface Tweaks](https://github.com/sparr/messagefromaliens-mod-InterfaceTweaks) 的扫雷相关功能（紧凑棋盘 `compact board`、居中棋盘 `center board`）一起使用
+- 与 [CustomTheme](https://github.com/Agent-0808/MFA-Mod-CustomTheme) 兼容：不修改全局前景/背景色与相机背景。
+- 与 [SyntaxTint](https://github.com/Agent-0808/MFA-Mod-SyntaxTint) 兼容：棋盘字形始终为 14MV 配色，其他页面的语法高亮不受影响。
+
+## 解锁条件
+
+完成 1 道地理学测试后，游戏会在“小游戏”菜单公布并解锁“14 扫雷变体”，同时本 mod 的设置出现在 Mod Settings 中，并在左侧面板提示解锁。功能本身默认开启（`enabled = true`），解锁前只是设置项不可见，`.cfg` 仍可手动编辑。
+
+## 颜色映射
+
+| 棋盘元素             | 颜色来源                  | 配置项                   |
+| ---------------- | --------------------- | --------------------- |
+| 右下棋盘区域底板（已翻开格透出） | `BackgroundColor`     | `[colors] background` |
+| 未翻开/标记格底色        | `UnrevealedCellColor` | `[colors] unrevealed` |
+| 棋盘字形与边框          | `ForegroundColor`     | `[colors] foreground` |
+| `trap`（旗标）字形     | `FlagColor`           | `[colors] flag`       |
+
+存档缺失、字段缺失或解析失败时回退到 14MV 默认值（背景 `#373737`、前景 `#FFFFFF`、旗标 `#FFBF00`、未翻开格 `#000000`），仅在日志中警告一次。
+
+## 安装
+
+1. 安装 [BepInEx 5](https://github.com/BepInEx/BepInEx)（在 5.4.23.6 上测试）。
+2. 将 `MinesweeperTweaks.dll` 放到 `<游戏目录>/BepInEx/plugins/MinesweeperTweaks/`。
+3. 启动游戏，满足上述解锁条件后即可看到设置项；进入棋盘页后自动应用 14MV 配色。
+
+可选：安装 [Mod Settings](https://github.com/sparr/messagefromaliens-mod-ModSettings) 在游戏内调整所有选项。
+
+## 配置
+
+首次启动后会在 `BepInEx/config/0808.messagefromaliens.minesweepertweaks.cfg` 生成配置文件。手动修改文件后需重启游戏；通过 Mod Settings 修改会立即生效。
+
+- `[general] enabled`：总开关，默认 `true`（Mod Settings 标签 `detrap color`）。
+- `[general] save_path`：14MV 存档路径，留空自动探测（`%APPDATA%\Godot\app_userdata\Minesweeper Variants\minevar_v2.save`，也兼容 Linux 与 macOS 路径）。
+- `[general] symbol_scale`：棋盘字形缩放比例，默认 `0.75`，范围 `0.1`～`2`（Mod Settings 标签 `small symbol`），只影响棋盘字形，不影响边框和点击区域。
+- `[colors] background` / `foreground` / `flag` / `unrevealed`：十六进制 `RRGGBB`，留空跟随 14MV 存档，填写则覆盖（Mod Settings 标签 `back color` / `word color` / `trap color` / `hide color`）。
+
+```ini
+[general]
+enabled = true
+save_path =
+symbol_scale = 0.75
+
+[colors]
+background =
+foreground =
+flag =
+unrevealed =
+```
+
+## 相关项目
+
+- [Mod Settings](https://github.com/sparr/messagefromaliens-mod-ModSettings)
+- [Interface Tweaks](https://github.com/sparr/messagefromaliens-mod-InterfaceTweaks)
+- [SyntaxTint](https://github.com/Agent-0808/MFA-Mod-SyntaxTint)
+- [CustomTheme](https://github.com/Agent-0808/MFA-Mod-CustomTheme)
+
+## 构建
+
+需要 [.NET SDK](https://dotnet.microsoft.com/download) 和游戏目录，游戏路径可通过 `-GameDir` / `-SteamLibraryDir` 参数或本地 `GamePaths.props` 指定。
+
+```powershell
+pwsh ./scripts/build.ps1
+pwsh ./scripts/deploy.ps1
+```

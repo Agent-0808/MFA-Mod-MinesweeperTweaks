@@ -1,0 +1,85 @@
+# MinesweeperTweaks
+
+A [BepInEx 5](https://github.com/BepInEx/BepInEx) plugin for [Message From Aliens](https://store.steampowered.com/app/1858720/Message_From_Aliens/) that recolors the board in the in-game "14 Minesweeper Variants" minigame to match [14 Minesweeper Variants](https://store.steampowered.com/app/1865060/14_Minesweeper_Variants/). By default it reads the colors from your local 14MV save, and you can also override them by hand.
+
+[简体中文](README.zh-CN.md)
+
+| Message From Aliens                                     | 14 Minesweeper Variants                       |
+| ------------------------------------------------------- | --------------------------------------------- |
+| ![Minesweeper board in MFA](.github/imgs/mfa-board.jpg) | ![Board in 14MV](.github/imgs/14mv-board.jpg) |
+
+> The screenshots also have [CustomTheme](https://github.com/Agent-0808/MFA-Mod-CustomTheme) (background color), [SyntaxTint](https://github.com/Agent-0808/MFA-Mod-SyntaxTint) (part-of-speech highlighting) and [Interface Tweaks](https://github.com/sparr/messagefromaliens-mod-InterfaceTweaks) (compact and centered board layout) enabled.
+
+wow. such identical. very exact. much same. wow.
+
+## Features
+
+- Recolors the bottom-right area of the board page during a round to the 14MV palette; everything else keeps the original MFA theme.
+- Shrinks the glyphs on the board.
+- Reads `BackgroundColor`, `ForegroundColor`, `FlagColor` and `UnrevealedCellColor` from `Options` in 14MV's `minevar_v2.save` by default; changing colors in 14MV takes effect the next time you enter the board page, with no restart of MFA needed.
+- Supports overriding the four colors (background, foreground, flag, unrevealed) in `.cfg`, and scaling the board glyphs with `symbol_scale`.
+- Optional [Mod Settings](https://github.com/sparr/messagefromaliens-mod-ModSettings) integration: all options can be adjusted in-game and apply immediately.
+- Best paired with the minesweeper features of [Interface Tweaks](https://github.com/sparr/messagefromaliens-mod-InterfaceTweaks) (compact board, center board).
+- Compatible with [CustomTheme](https://github.com/Agent-0808/MFA-Mod-CustomTheme): does not touch the global foreground/background colors or the camera background.
+- Compatible with [SyntaxTint](https://github.com/Agent-0808/MFA-Mod-SyntaxTint): the board glyphs always use the 14MV palette, and syntax highlighting on other pages is unaffected.
+
+## Unlock condition
+
+After completing 1 geography test, the game announces and unlocks "14 Minesweeper Variants" in the "small game" menu. At the same time, this mod's settings appear in Mod Settings and an unlock message shows in the left panel. The mod itself is enabled by default (`enabled = true`); before unlocking, only the settings entries are hidden, and the `.cfg` can still be edited by hand.
+
+## Color mapping
+
+| Board element                                                         | Color source          | Setting               |
+| --------------------------------------------------------------------- | --------------------- | --------------------- |
+| Backdrop of the bottom-right board area (revealed cells show through) | `BackgroundColor`     | `[colors] background` |
+| Unrevealed/flagged cell background                                    | `UnrevealedCellColor` | `[colors] unrevealed` |
+| Board glyphs and cell borders                                         | `ForegroundColor`     | `[colors] foreground` |
+| `trap` (flag) glyphs                                                  | `FlagColor`           | `[colors] flag`       |
+
+If the save is missing, fields are missing, or parsing fails, the mod falls back to the 14MV defaults (background `#373737`, foreground `#FFFFFF`, flag `#FFBF00`, unrevealed cell `#000000`) and logs a warning once.
+
+## Installation
+
+1. Install [BepInEx 5](https://github.com/BepInEx/BepInEx) (tested on 5.4.23.6).
+2. Put `MinesweeperTweaks.dll` into `<game folder>/BepInEx/plugins/MinesweeperTweaks/`.
+3. Launch the game; the settings entries show once the unlock condition above is met, and the 14MV palette is applied automatically when you enter the board page.
+
+Optional: install [Mod Settings](https://github.com/sparr/messagefromaliens-mod-ModSettings) to edit all options in-game.
+
+## Configuration
+
+On first launch the mod generates `BepInEx/config/0808.messagefromaliens.minesweepertweaks.cfg`. After editing the file by hand, restart the game; changes made through Mod Settings apply immediately.
+
+- `[general] enabled`: master switch, default `true` (Mod Settings label `detrap color`).
+- `[general] save_path`: path to 14MV's save; leave empty to auto-detect (`%APPDATA%\Godot\app_userdata\Minesweeper Variants\minevar_v2.save`, Linux and macOS paths are also supported).
+- `[general] symbol_scale`: scale of the board glyphs, default `0.75`, range `0.1`–`2` (Mod Settings label `small symbol`); only affects board glyphs, not borders or click areas.
+- `[colors] background` / `foreground` / `flag` / `unrevealed`: hex `RRGGBB`; leave empty to follow the 14MV save, or fill in to override (Mod Settings labels `back color` / `word color` / `trap color` / `hide color`).
+
+```ini
+[general]
+enabled = true
+save_path =
+symbol_scale = 0.75
+
+[colors]
+background =
+foreground =
+flag =
+unrevealed =
+```
+
+## Related projects
+
+- [Mod Settings](https://github.com/sparr/messagefromaliens-mod-ModSettings)
+- [Interface Tweaks](https://github.com/sparr/messagefromaliens-mod-InterfaceTweaks)
+- [SyntaxTint](https://github.com/Agent-0808/MFA-Mod-SyntaxTint)
+- [CustomTheme](https://github.com/Agent-0808/MFA-Mod-CustomTheme)
+
+## Building
+
+Requires the [.NET SDK](https://dotnet.microsoft.com/download) and the game folder. Set the game path with the `-GameDir` / `-SteamLibraryDir` arguments or a local `GamePaths.props`.
+
+```powershell
+pwsh ./scripts/build.ps1
+pwsh ./scripts/deploy.ps1
+```
