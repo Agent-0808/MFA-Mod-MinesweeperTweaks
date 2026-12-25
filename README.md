@@ -37,6 +37,7 @@ After completing 1 geography test, the game announces and unlocks "14 Minesweepe
 | Left-panel backdrop while showing `correct answer`                    | `BackgroundColor`     | `[colors] background` |
 | Unrevealed/flagged cell background                                    | `UnrevealedCellColor` | `[colors] unrevealed` |
 | Number/`space`/`no` glyphs and cell borders                           | `ForegroundColor`     | `[colors] foreground` |
+| Border opacity                                                        | `line_alpha`          | `[general] line_alpha` |
 | `trap` (flag) glyphs                                                  | `FlagColor`           | `[colors] flag`       |
 | `no` (non-mine) glyphs in the left-panel answer                       | `HintColor`           | `[colors] hint`       |
 | Hidden cells filled wrongly by the player on fail | `ErrorColor` | `[colors] error` |
@@ -58,15 +59,21 @@ Optional: install [Mod Settings](https://github.com/sparr/messagefromaliens-mod-
 On first launch the mod generates `BepInEx/config/0808.messagefromaliens.minesweepertweaks.cfg`. After editing the file by hand, restart the game; changes made through Mod Settings apply immediately.
 
 - `[general] enabled`: master switch, default `true` (Mod Settings label `detrap color`).
-- `[general] save_path`: path to 14MV's save; leave empty to auto-detect (`%APPDATA%\Godot\app_userdata\Minesweeper Variants\minevar_v2.save`, Linux and macOS paths are also supported).
+- `[general] answer_board`: whether to reveal the correct answer on the right board after failing, default `true` (label `correct answer plane`); when off, the right board keeps its normal palette without swapping glyphs, drawing unfilled cells, or marking errors.
+- `[general] answer_left`: whether to apply the 14MV palette and backdrop to the correct answer page in the left panel, default `true` (label `correct answer de page color`).
+- `[general] save_path`: path to 14MV's save; leave empty to auto-detect (`%APPDATA%\Godot\app_userdata\Minesweeper Variants\minevar_v2.save`, Linux and macOS paths are also supported); once a save is detected, its path is written back to the config automatically (label `data warehouse position`).
 - `[general] symbol_scale`: scale of the board glyphs, default `0.75`, range `0.1`–`2` (Mod Settings label `small symbol`); only affects board glyphs, not borders or click areas.
+- `[general] line_alpha`: opacity of the 5×5 cell borders, default `1` (solid), range `0`–`1` (label `line transparent`); `0.25` is the game default.
 - `[colors] background` / `foreground` / `flag` / `unrevealed` / `hint` / `error`: hex `RRGGBB`; leave empty to follow the 14MV save, or fill in to override (Mod Settings labels `back color` / `word color` / `trap color` / `hide color` / `safe color` / `wrong color`).
 
 ```ini
 [general]
 enabled = true
+answer_board = true
+answer_left = true
 save_path =
 symbol_scale = 0.75
+line_alpha = 1
 
 [colors]
 background =

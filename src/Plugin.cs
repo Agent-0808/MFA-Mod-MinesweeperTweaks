@@ -10,7 +10,7 @@ using Shapes2D;
 using UnityEngine;
 
 // ModSettings 通过程序集元数据获取 mod 名称（游戏词 ID）
-[assembly: AssemblyMetadata("MessageFromAliens.Name", "2e1 detrap de variant de modify ness")]
+[assembly: AssemblyMetadata("MessageFromAliens.Name", "2e1 detrap de variant de small modify ness")]
 // ModSettings 解锁提示：赢 1 道 geography 谜题、游戏解锁小游戏页后解锁，与 InterfaceTweaks 的扫雷设置一致
 [assembly: AssemblyMetadata("MessageFromAliens.Unlock", "[geography-riddle-1] 2e1 detrap de variant de modify ness")]
 
@@ -37,8 +37,11 @@ namespace MinesweeperTweaks
         private const float CellZ = 1.5f;
 
         private static ConfigEntry<bool> _enabled;
+        private static ConfigEntry<bool> _answerBoard;
+        private static ConfigEntry<bool> _answerLeft;
         private static ConfigEntry<string> _savePath;
         private static ConfigEntry<float> _symbolScale;
+        private static ConfigEntry<float> _lineAlpha;
         private static ConfigEntry<string> _background;
         private static ConfigEntry<string> _foreground;
         private static ConfigEntry<string> _flag;
@@ -58,6 +61,7 @@ namespace MinesweeperTweaks
         private static string _loadedSavePath;
         private static DateTime _loadedSaveStamp;
         private static bool _saveErrorLogged;
+        private static bool _fillingSavePath;
         private static Shape _backdrop;
         private static Shape _solutionBackdrop;
         private static readonly List<Shape> _cellBackdrops = new List<Shape>();
@@ -93,13 +97,20 @@ namespace MinesweeperTweaks
         {
             _enabled = Config.Bind("general", "enabled", true, Described(
                 "Apply the 14 Minesweeper Variants palette to the board area.", "detrap color"));
-            // 存档路径是文本设置，不在 ModSettings 中显示，只在 cfg 中配置
-            _savePath = Config.Bind("general", "save_path", "",
-                "Path to 14 Minesweeper Variants' minevar_v2.save. Leave empty to auto-detect.");
+            _answerBoard = Config.Bind("general", "answer_board", true, Described(
+                "Reveal the correct answer on the right board after failing and mark wrong cells in red.", "mark correct answer in game plane"));
+            _answerLeft = Config.Bind("general", "answer_left", true, Described(
+                "Apply the 14mv palette to the correct answer page in the left panel.", "correct answer de page color"));
             _symbolScale = Config.Bind("general", "symbol_scale", 0.75f, new ConfigDescription(
                 "Scale of the minesweeper board's glyphs (1 = game default).",
                 new AcceptableValueRange<float>(0.1f, 2f),
                 Tags("small symbol")));
+            _lineAlpha = Config.Bind("general", "line_alpha", 1f, new ConfigDescription(
+                "Opacity of the 5x5 board cell borders.",
+                new AcceptableValueRange<float>(0f, 1f),
+                Tags("outline de no transparent ness")));
+            _savePath = Config.Bind("general", "save_path", "", Described(
+                "Path to 14 Minesweeper Variants' minevar_v2.save. Leave empty to auto-detect.", "2e1 detrap de variant de data warehouse position"));
             _background = Config.Bind("colors", "background", "", Described(
                 "Board backdrop color as RRGGBB. Leave empty to read it from the 14mv save.", "back color"));
             _foreground = Config.Bind("colors", "foreground", "", Described(
@@ -129,6 +140,33 @@ namespace MinesweeperTweaks
                 ApplyToCurrentPage();
                 return;
             }
+            if (args.ChangedSetting == _answerBoard)
+            {
+                Draw d = Global.manager;
+                if (d != null && MV.state == "fail")
+                {
+                    // 重绘以还原被替换的字形与文本，再按新设置重新着色
+                    d.UpdateText("a");
+                }
+                ApplyToCurrentPage();
+                return;
+            }
+            if (args.ChangedSetting == _answerLeft)
+            {
+                Draw d = Global.manager;
+                if (d != null && ShowsSolution(d))
+                {
+                    // 重绘左栏以还原游戏/SyntaxTint 原色，再按新设置重新着色
+                    d.UpdateText("a");
+                }
+                ApplyToCurrentPage();
+                return;
+            }
+            if (args.ChangedSetting == _lineAlpha)
+            {
+                ApplyToCurrentPage();
+                return;
+            }
             if (args.ChangedSetting == _symbolScale)
             {
                 // 先还原旧比例，再按新值重新应用
@@ -146,6 +184,10 @@ namespace MinesweeperTweaks
             }
             if (args.ChangedSetting == _savePath)
             {
+                if (_fillingSavePath)
+                {
+                    return;
+                }
                 UpdateSave(force: true);
                 ApplyToCurrentPage();
             }
@@ -178,7 +220,21 @@ namespace MinesweeperTweaks
         // 存档文件变化（或路径变化）时重读；首次调用用 force 强制读取
         private static void UpdateSave(bool force)
         {
-            string path = PaletteLoader.ResolveSavePath(_savePath.Value);
+            string configured = _savePath.Value;
+            string path = PaletteLoader.ResolveSavePath(configured);
+            // 未指定路径且探测到存在的存档时，把探测结果写回配置文件，方便玩家查看或修改
+            if (string.IsNullOrWhiteSpace(configured) && File.Exists(path))
+            {
+                _fillingSavePath = true;
+                try
+                {
+                    _savePath.Value = path;
+                }
+                finally
+                {
+                    _fillingSavePath = false;
+                }
+            }
             DateTime stamp = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
             if (!force && path == _loadedSavePath && stamp == _loadedSaveStamp)
             {
@@ -277,7 +333,7 @@ namespace MinesweeperTweaks
             List<AlienCharacter> glyphs = d.alien_right_text_down;
             if (glyphs != null)
             {
-                bool failed = MV.state == "fail";
+                bool failed = MV.state == "fail" && _answerBoard.Value;
                 foreach (AlienCharacter ac in glyphs)
                 {
                     if (ac == null || ac.sp == null || !ac.gameObject.activeInHierarchy)
@@ -299,7 +355,7 @@ namespace MinesweeperTweaks
             }
             // 棋盘页对局中 Draw.selected 只包含 5×5 格子的边框（5 个顶点的 LineRenderer）
             Color frame = _palette.Foreground;
-            frame.a = 0.25f * _palette.Foreground.a;
+            frame.a = _lineAlpha.Value * _palette.Foreground.a;
             foreach (LineRenderer line in d.selected)
             {
                 if (line == null || line.positionCount != 5)
@@ -374,7 +430,7 @@ namespace MinesweeperTweaks
         // 答错后左栏显示的“正确答案”也使用 14MV 配色，覆盖 SyntaxTint 的词性染色
         private static void RecolorSolution(Draw d)
         {
-            if (!ShowsSolution(d) || d.alien_left_text == null)
+            if (!_answerLeft.Value || !ShowsSolution(d) || d.alien_left_text == null)
             {
                 return;
             }
@@ -475,7 +531,7 @@ namespace MinesweeperTweaks
         private static void UpdateSolutionBackdrop()
         {
             Draw d = Global.manager;
-            if (d == null || !_enabled.Value || !ShowsSolution(d))
+            if (d == null || !_enabled.Value || !_answerLeft.Value || !ShowsSolution(d))
             {
                 if (_solutionBackdrop != null && _solutionBackdrop.gameObject.activeSelf)
                 {
@@ -496,7 +552,7 @@ namespace MinesweeperTweaks
             List<CellFrame> frames = CollectCellFrames(d);
             int used = 0;
             int marksUsed = 0;
-            bool failed = MV.state == "fail";
+            bool failed = MV.state == "fail" && _answerBoard.Value;
             Vector3 glyphScale = BoardGlyphScale(d);
             if (frames.Count == 25 && MV.current_board != null && MV.current_board.Length == 25)
             {

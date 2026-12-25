@@ -37,6 +37,7 @@
 | 左栏答案底板（显示 `correct answer` 时） | `BackgroundColor`     | `[colors] background` |
 | 未翻开/标记格底色                  | `UnrevealedCellColor` | `[colors] unrevealed` |
 | 棋盘数字/`space`/`no` 字形与边框   | `ForegroundColor`     | `[colors] foreground` |
+| 边框透明度                      | `line_alpha`          | `[general] line_alpha` |
 | `trap`（旗标）字形               | `FlagColor`           | `[colors] flag`       |
 | 左栏答案中的 `no`（非雷）字形         | `HintColor`           | `[colors] hint`       |
 | 失败后玩家填错的隐藏格 | `ErrorColor` | `[colors] error` |
@@ -58,15 +59,21 @@
 首次启动后会在 `BepInEx/config/0808.messagefromaliens.minesweepertweaks.cfg` 生成配置文件。手动修改文件后需重启游戏；通过 Mod Settings 修改会立即生效。
 
 - `[general] enabled`：总开关，默认 `true`（Mod Settings 标签 `detrap color`）。
-- `[general] save_path`：14MV 存档路径，留空自动探测（`%APPDATA%\Godot\app_userdata\Minesweeper Variants\minevar_v2.save`，也兼容 Linux 与 macOS 路径）。
+- `[general] answer_board`：揭露答案（失败）时是否改变右侧题板，默认 `true`（标签 `correct answer plane`）；关闭后右侧只保留正常配色，不替换字形、不补画未填格、不标错。
+- `[general] answer_left`：是否给左侧“正确答案”页面应用 14MV 配色与底板，默认 `true`（标签 `correct answer de page color`）。
+- `[general] save_path`：14MV 存档路径，留空自动探测（`%APPDATA%\Godot\app_userdata\Minesweeper Variants\minevar_v2.save`，也兼容 Linux 与 macOS 路径）；探测到存在的存档时会自动把路径写回配置文件（标签 `data warehouse position`）。
 - `[general] symbol_scale`：棋盘字形缩放比例，默认 `0.75`，范围 `0.1`～`2`（Mod Settings 标签 `small symbol`），只影响棋盘字形，不影响边框和点击区域。
+- `[general] line_alpha`：5×5 格子边框透明度，默认 `1`（实心），范围 `0`～`1`（标签 `line transparent`）；`0.25` 为游戏原默认。
 - `[colors] background` / `foreground` / `flag` / `unrevealed` / `hint` / `error`：十六进制 `RRGGBB`，留空跟随 14MV 存档，填写则覆盖（Mod Settings 标签 `back color` / `word color` / `trap color` / `hide color` / `safe color` / `wrong color`）。
 
 ```ini
 [general]
 enabled = true
+answer_board = true
+answer_left = true
 save_path =
 symbol_scale = 0.75
+line_alpha = 1
 
 [colors]
 background =
