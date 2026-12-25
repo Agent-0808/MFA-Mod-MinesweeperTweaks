@@ -4,8 +4,8 @@
 
 [English](README.md)
 
-| Message From Aliens                              | 14 Minesweeper Variants                         |
-| ------------------------------------------------ | ----------------------------------------------- |
+| Message From Aliens                       | 14 Minesweeper Variants                   |
+| ----------------------------------------- | ----------------------------------------- |
 | ![MFA 中的扫雷棋盘](.github/imgs/mfa-board.jpg) | ![14MV 中的棋盘](.github/imgs/14mv-board.jpg) |
 
 > 图里同时启用了 [CustomTheme](https://github.com/Agent-0808/MFA-Mod-CustomTheme)（背景色）、[SyntaxTint](https://github.com/Agent-0808/MFA-Mod-SyntaxTint)（词性高亮）和 [Interface Tweaks](https://github.com/sparr/messagefromaliens-mod-InterfaceTweaks)（棋盘紧凑与居中布局）
@@ -25,24 +25,26 @@
 - 与 [CustomTheme](https://github.com/Agent-0808/MFA-Mod-CustomTheme) 兼容：不修改全局前景/背景色与相机背景。
 - 与 [SyntaxTint](https://github.com/Agent-0808/MFA-Mod-SyntaxTint) 兼容：棋盘字形始终为 14MV 配色，其他页面的语法高亮不受影响。
 
+![答错后的正确答案](.github/imgs/mfa-answer.jpg)
+
 ## 解锁条件
 
 完成 1 道地理学测试后，游戏会在“小游戏”菜单公布并解锁“14 扫雷变体”，同时本 mod 的设置出现在 Mod Settings 中，并在左侧面板提示解锁。功能本身默认开启（`enabled = true`），解锁前只是设置项不可见，`.cfg` 仍可手动编辑。
 
 ## 颜色映射
 
-| 棋盘元素                       | 颜色来源                  | 配置项                   |
-| -------------------------- | --------------------- | --------------------- |
-| 右下棋盘区域底板（已翻开格透出）           | `BackgroundColor`     | `[colors] background` |
-| 左栏答案底板（显示 `correct answer` 时） | `BackgroundColor`     | `[colors] background` |
-| 未翻开/标记格底色                  | `UnrevealedCellColor` | `[colors] unrevealed` |
-| 棋盘数字/`space`/`no` 字形与边框   | `ForegroundColor`     | `[colors] foreground` |
-| 边框透明度                      | `line_alpha`          | `[general] line_alpha` |
-| `trap`（旗标）字形               | `FlagColor`           | `[colors] flag`       |
-| 左栏答案中的 `no`（非雷）字形         | `HintColor`           | `[colors] hint`       |
-| 失败后玩家填错的隐藏格 | `ErrorColor` | `[colors] error` |
-| 失败后未填雷格补画的 `trap` 字形 | `ErrorColor` 与 `BackgroundColor` 按 40%/60% 混合 | `[colors] error` / `background` |
-| 失败后未填非雷格补画的 `no` 字形 | `ForegroundColor` | `[colors] foreground` |
+| 棋盘元素                          | 颜色来源                                          | 配置项                             |
+| ----------------------------- | --------------------------------------------- | ------------------------------- |
+| 右下棋盘区域底板（已翻开格透出）              | `BackgroundColor`                             | `[colors] background`           |
+| 左栏答案底板（显示 `correct answer` 时） | `BackgroundColor`                             | `[colors] background`           |
+| 未翻开/标记格底色                     | `UnrevealedCellColor`                         | `[colors] unrevealed`           |
+| 棋盘数字/`space`/`no` 字形与边框       | `ForegroundColor`                             | `[colors] foreground`           |
+| 边框透明度                         | `line_alpha`                                  | `[general] line_alpha`          |
+| `trap`（旗标）字形                  | `FlagColor`                                   | `[colors] flag`                 |
+| 左栏答案中的 `no`（非雷）字形             | `HintColor`                                   | `[colors] hint`                 |
+| 失败后玩家填错的隐藏格                   | `ErrorColor`                                  | `[colors] error`                |
+| 失败后未填雷格补画的 `trap` 字形          | `ErrorColor` 与 `BackgroundColor` 按 40%/60% 混合 | `[colors] error` / `background` |
+| 失败后未填非雷格补画的 `no` 字形           | `ForegroundColor`                             | `[colors] foreground`           |
 
 存档缺失、字段缺失或解析失败时回退到 14MV 默认值（背景 `#373737`、前景 `#FFFFFF`、旗标 `#FFBF00`、未翻开格 `#000000`、提示色 `#009800`、错误色 `#FF0000`），仅在日志中警告一次。
 
@@ -58,13 +60,14 @@
 
 首次启动后会在 `BepInEx/config/0808.messagefromaliens.minesweepertweaks.cfg` 生成配置文件。手动修改文件后需重启游戏；通过 Mod Settings 修改会立即生效。
 
-- `[general] enabled`：总开关，默认 `true`（Mod Settings 标签 `detrap color`）。
-- `[general] answer_board`：揭露答案（失败）时是否改变右侧题板，默认 `true`（标签 `correct answer plane`）；关闭后右侧只保留正常配色，不替换字形、不补画未填格、不标错。
-- `[general] answer_left`：是否给左侧“正确答案”页面应用 14MV 配色与底板，默认 `true`（标签 `correct answer de page color`）。
-- `[general] save_path`：14MV 存档路径，留空自动探测（`%APPDATA%\Godot\app_userdata\Minesweeper Variants\minevar_v2.save`，也兼容 Linux 与 macOS 路径）；探测到存在的存档时会自动把路径写回配置文件（标签 `data warehouse position`）。
-- `[general] symbol_scale`：棋盘字形缩放比例，默认 `0.75`，范围 `0.1`～`2`（Mod Settings 标签 `small symbol`），只影响棋盘字形，不影响边框和点击区域。
-- `[general] line_alpha`：5×5 格子边框透明度，默认 `1`（实心），范围 `0`～`1`（标签 `line transparent`）；`0.25` 为游戏原默认。
-- `[colors] background` / `foreground` / `flag` / `unrevealed` / `hint` / `error`：十六进制 `RRGGBB`，留空跟随 14MV 存档，填写则覆盖（Mod Settings 标签 `back color` / `word color` / `trap color` / `hide color` / `safe color` / `wrong color`）。
+- `[general] enabled`：总开关，默认 `true`。
+- `[general] answer_board`：揭露答案（失败）时是否改变右侧题板，默认 `true`；关闭后右侧只保留正常配色，不替换字形、不补画未填格、不标错。
+- `[general] answer_left`：是否给左侧“正确答案”页面应用 14MV 配色与底板，默认 `true`。
+- `[general] save_path`：14MV 存档路径，留空自动探测（`%APPDATA%\Godot\app_userdata\Minesweeper Variants\minevar_v2.save`，也兼容 Linux 与 macOS 路径）；探测到存在的存档时会自动把路径写回配置文件。
+- `[general] symbol_scale`：棋盘字形缩放比例，默认 `0.75`，范围 `0.1`～`2`，只影响棋盘字形，不影响边框和点击区域。
+- `[general] line_alpha`：5×5 格子边框透明度，默认 `1`（实心），范围 `0`～`1`；`0.25` 为游戏原默认。
+- `[colors] background` / `foreground` / `flag` / `unrevealed` / `hint` / `error`：十六进制 `RRGGBB`，留空跟随 14MV 存档，填写则覆盖。
+  - 未检测到可读的 14MV 存档时，会自动把空的颜色配置填入 14MV 默认值，方便在 Mod Settings 中查看和修改；之后安装 14MV 时清空这些字段即可重新跟随存档。
 
 ```ini
 [general]

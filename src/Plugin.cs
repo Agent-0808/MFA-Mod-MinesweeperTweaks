@@ -21,7 +21,7 @@ namespace MinesweeperTweaks
     {
         public const string Guid = "0808.messagefromaliens.minesweepertweaks";
         public const string Name = "MinesweeperTweaks";
-        public const string Version = "0.1.0";
+        public const string Version = "0.2.0";
 
         private const string BoardPage = "2e1 detrap de variant";
         // 答错后游戏在左栏显示的正确答案页标题（游戏词 ID）
@@ -62,6 +62,7 @@ namespace MinesweeperTweaks
         private static DateTime _loadedSaveStamp;
         private static bool _saveErrorLogged;
         private static bool _fillingSavePath;
+        private static bool _fillingDefaults;
         private static Shape _backdrop;
         private static Shape _solutionBackdrop;
         private static readonly List<Shape> _cellBackdrops = new List<Shape>();
@@ -135,6 +136,10 @@ namespace MinesweeperTweaks
 
         private static void OnSettingChanged(object sender, SettingChangedEventArgs args)
         {
+            if (_fillingDefaults)
+            {
+                return;
+            }
             if (args.ChangedSetting == _enabled)
             {
                 ApplyToCurrentPage();
@@ -250,6 +255,8 @@ namespace MinesweeperTweaks
             else
             {
                 _savePalette = Palette.Default;
+                // 没有 14MV 存档时把默认色写入空的颜色配置，方便在 ModSettings 中查看和修改
+                FillDefaultColors();
                 if (!_saveErrorLogged)
                 {
                     _log?.LogWarning($"{error}；使用 14MV 默认配色");
@@ -257,6 +264,33 @@ namespace MinesweeperTweaks
                 }
             }
             RebuildPalette();
+        }
+
+        private static void FillDefaultColors()
+        {
+            _fillingDefaults = true;
+            try
+            {
+                FillDefaultColor(_background, Palette.Default.Background);
+                FillDefaultColor(_foreground, Palette.Default.Foreground);
+                FillDefaultColor(_flag, Palette.Default.Flag);
+                FillDefaultColor(_unrevealed, Palette.Default.Unrevealed);
+                FillDefaultColor(_hint, Palette.Default.Hint);
+                FillDefaultColor(_error, Palette.Default.Error);
+            }
+            finally
+            {
+                _fillingDefaults = false;
+            }
+            ParseOverrides();
+        }
+
+        private static void FillDefaultColor(ConfigEntry<string> entry, Color color)
+        {
+            if (string.IsNullOrWhiteSpace(entry.Value))
+            {
+                entry.Value = ColorUtility.ToHtmlStringRGB(color);
+            }
         }
 
         private static void RebuildPalette()

@@ -25,24 +25,26 @@ wow. such identical. very exact. much same. wow.
 - Compatible with [CustomTheme](https://github.com/Agent-0808/MFA-Mod-CustomTheme): does not touch the global foreground/background colors or the camera background.
 - Compatible with [SyntaxTint](https://github.com/Agent-0808/MFA-Mod-SyntaxTint): the board glyphs always use the 14MV palette, and syntax highlighting on other pages is unaffected.
 
+![Correct answer after a failed answer](.github/imgs/mfa-answer.jpg)
+
 ## Unlock condition
 
 After completing 1 geography test, the game announces and unlocks "14 Minesweeper Variants" in the "small game" menu. At the same time, this mod's settings appear in Mod Settings and an unlock message shows in the left panel. The mod itself is enabled by default (`enabled = true`); before unlocking, only the settings entries are hidden, and the `.cfg` can still be edited by hand.
 
 ## Color mapping
 
-| Board element                                                         | Color source          | Setting               |
-| --------------------------------------------------------------------- | --------------------- | --------------------- |
-| Backdrop of the bottom-right board area (revealed cells show through) | `BackgroundColor`     | `[colors] background` |
-| Left-panel backdrop while showing `correct answer`                    | `BackgroundColor`     | `[colors] background` |
-| Unrevealed/flagged cell background                                    | `UnrevealedCellColor` | `[colors] unrevealed` |
-| Number/`space`/`no` glyphs and cell borders                           | `ForegroundColor`     | `[colors] foreground` |
-| Border opacity                                                        | `line_alpha`          | `[general] line_alpha` |
-| `trap` (flag) glyphs                                                  | `FlagColor`           | `[colors] flag`       |
-| `no` (non-mine) glyphs in the left-panel answer                       | `HintColor`           | `[colors] hint`       |
-| Hidden cells filled wrongly by the player on fail | `ErrorColor` | `[colors] error` |
-| Drawn `trap` glyph on unfilled mine cells after fail | `ErrorColor` blended with `BackgroundColor` | `[colors] error` / `background` |
-| Drawn `no` glyph on unfilled safe cells after fail | `ForegroundColor` | `[colors] foreground` |
+| Board element                                                         | Color source                                | Setting                         |
+| --------------------------------------------------------------------- | ------------------------------------------- | ------------------------------- |
+| Backdrop of the bottom-right board area (revealed cells show through) | `BackgroundColor`                           | `[colors] background`           |
+| Left-panel backdrop while showing `correct answer`                    | `BackgroundColor`                           | `[colors] background`           |
+| Unrevealed/flagged cell background                                    | `UnrevealedCellColor`                       | `[colors] unrevealed`           |
+| Number/`space`/`no` glyphs and cell borders                           | `ForegroundColor`                           | `[colors] foreground`           |
+| Border opacity                                                        | `line_alpha`                                | `[general] line_alpha`          |
+| `trap` (flag) glyphs                                                  | `FlagColor`                                 | `[colors] flag`                 |
+| `no` (non-mine) glyphs in the left-panel answer                       | `HintColor`                                 | `[colors] hint`                 |
+| Hidden cells filled wrongly by the player on fail                     | `ErrorColor`                                | `[colors] error`                |
+| Drawn `trap` glyph on unfilled mine cells after fail                  | `ErrorColor` blended with `BackgroundColor` | `[colors] error` / `background` |
+| Drawn `no` glyph on unfilled safe cells after fail                    | `ForegroundColor`                           | `[colors] foreground`           |
 
 If the save is missing, fields are missing, or parsing fails, the mod falls back to the 14MV defaults (background `#373737`, foreground `#FFFFFF`, flag `#FFBF00`, unrevealed cell `#000000`, hint `#009800`, error `#FF0000`) and logs a warning once.
 
@@ -58,13 +60,14 @@ Optional: install [Mod Settings](https://github.com/sparr/messagefromaliens-mod-
 
 On first launch the mod generates `BepInEx/config/0808.messagefromaliens.minesweepertweaks.cfg`. After editing the file by hand, restart the game; changes made through Mod Settings apply immediately.
 
-- `[general] enabled`: master switch, default `true` (Mod Settings label `detrap color`).
-- `[general] answer_board`: whether to reveal the correct answer on the right board after failing, default `true` (label `correct answer plane`); when off, the right board keeps its normal palette without swapping glyphs, drawing unfilled cells, or marking errors.
-- `[general] answer_left`: whether to apply the 14MV palette and backdrop to the correct answer page in the left panel, default `true` (label `correct answer de page color`).
-- `[general] save_path`: path to 14MV's save; leave empty to auto-detect (`%APPDATA%\Godot\app_userdata\Minesweeper Variants\minevar_v2.save`, Linux and macOS paths are also supported); once a save is detected, its path is written back to the config automatically (label `data warehouse position`).
-- `[general] symbol_scale`: scale of the board glyphs, default `0.75`, range `0.1`–`2` (Mod Settings label `small symbol`); only affects board glyphs, not borders or click areas.
-- `[general] line_alpha`: opacity of the 5×5 cell borders, default `1` (solid), range `0`–`1` (label `line transparent`); `0.25` is the game default.
-- `[colors] background` / `foreground` / `flag` / `unrevealed` / `hint` / `error`: hex `RRGGBB`; leave empty to follow the 14MV save, or fill in to override (Mod Settings labels `back color` / `word color` / `trap color` / `hide color` / `safe color` / `wrong color`).
+- `[general] enabled`: master switch, default `true`.
+- `[general] answer_board`: whether to reveal the correct answer on the right board after failing, default `true`; when off, the right board keeps its normal palette without swapping glyphs, drawing unfilled cells, or marking errors.
+- `[general] answer_left`: whether to apply the 14MV palette and backdrop to the correct answer page in the left panel, default `true`.
+- `[general] save_path`: path to 14MV's save; leave empty to auto-detect (`%APPDATA%\Godot\app_userdata\Minesweeper Variants\minevar_v2.save`, Linux and macOS paths are also supported); once a save is detected, its path is written back to the config automatically.
+- `[general] symbol_scale`: scale of the board glyphs, default `0.75`, range `0.1`–`2`; only affects board glyphs, not borders or click areas.
+- `[general] line_alpha`: opacity of the 5×5 cell borders, default `1` (solid), range `0`–`1`; `0.25` is the game default.
+- `[colors] background` / `foreground` / `flag` / `unrevealed` / `hint` / `error`: hex `RRGGBB`; leave empty to follow the 14MV save, or fill in to override.
+  - When no readable 14MV save is found, empty color fields are filled with the 14MV defaults so they can be viewed and edited in Mod Settings; clear them to follow the save again after installing 14MV.
 
 ```ini
 [general]
