@@ -15,7 +15,8 @@
 ## 功能
 
 - 修改对局中棋盘页的右下区域为 14MV 配色，其他部分保持 MFA 原主题。
-- 答错后左侧面板显示的“正确答案”也使用 14MV 配色。
+- 答错后左侧面板显示的“正确答案”也使用 14MV 配色：左栏整块铺 `BackgroundColor` 底板，`trap` 为旗标色、`no` 为提示色、数字/`space` 为前景色；离开棋盘页后该配色仍会保留。
+- 失败后右侧棋盘的隐藏格字形跟随正确答案（雷显示 `trap`、非雷显示 `no`），玩家填写与答案不一致（未填视作 `no`）时用 `ErrorColor` 标红；其中未填的雷格为推断出的错误，使用与背景色混合的 `ErrorColor`。
 - 缩小棋盘中符号大小
 - 默认读取 14MV 存档 `minevar_v2.save` 的 `Options` 配色；在 14MV 里改色后重新进入棋盘页即可生效，无需重启 MFA。
 - 支持用 `.cfg` 覆盖背景、前景、旗标、未翻开格、提示色、错误色六个颜色，并可用 `symbol_scale` 缩放棋盘字形。
@@ -38,7 +39,9 @@
 | 棋盘数字/`space`/`no` 字形与边框   | `ForegroundColor`     | `[colors] foreground` |
 | `trap`（旗标）字形               | `FlagColor`           | `[colors] flag`       |
 | 左栏答案中的 `no`（非雷）字形         | `HintColor`           | `[colors] hint`       |
-| 失败时放错的标记                   | `ErrorColor`          | `[colors] error`      |
+| 失败后玩家填错的隐藏格 | `ErrorColor` | `[colors] error` |
+| 失败后未填雷格补画的 `trap` 字形 | `ErrorColor` 与 `BackgroundColor` 按 40%/60% 混合 | `[colors] error` / `background` |
+| 失败后未填非雷格补画的 `no` 字形 | `ForegroundColor` | `[colors] foreground` |
 
 存档缺失、字段缺失或解析失败时回退到 14MV 默认值（背景 `#373737`、前景 `#FFFFFF`、旗标 `#FFBF00`、未翻开格 `#000000`、提示色 `#009800`、错误色 `#FF0000`），仅在日志中警告一次。
 

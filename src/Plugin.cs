@@ -61,6 +61,8 @@ namespace MinesweeperTweaks
         private static Shape _backdrop;
         private static Shape _solutionBackdrop;
         private static readonly List<Shape> _cellBackdrops = new List<Shape>();
+        private static readonly List<SpriteRenderer> _inferredMarks = new List<SpriteRenderer>();
+        private static readonly Dictionary<string, Sprite> _wordSprites = new Dictionary<string, Sprite>();
         // 棋盘中已缩放的字形及其原始 localScale，下次重绘前恢复，避免影响复用的其它页面槽位
         private static readonly Dictionary<AlienCharacter, Vector3> _scaledGlyphs = new Dictionary<AlienCharacter, Vector3>();
 
@@ -223,21 +225,18 @@ namespace MinesweeperTweaks
             }
             try
             {
-                if (d.current_page == BoardPage)
+                if (_enabled.Value)
                 {
-                    if (_enabled.Value)
+                    if (d.current_page == BoardPage && MV.current_variant != "")
                     {
-                        if (MV.current_variant != "")
-                        {
-                            RecolorBoard(d);
-                        }
-                        RecolorSolution(d);
+                        RecolorBoard(d);
                     }
-                    else
-                    {
-                        // 关闭总开关后重绘棋盘与左栏，恢复游戏原色
-                        d.UpdateText("a");
-                    }
+                    RecolorSolution(d);
+                }
+                else if (d.current_page == BoardPage || ShowsSolution(d))
+                {
+                    // 关闭总开关后重绘棋盘与左栏，恢复游戏原色
+                    d.UpdateText("a");
                 }
                 UpdateBoardVisuals();
                 UpdateSolutionBackdrop();
@@ -252,14 +251,18 @@ namespace MinesweeperTweaks
         {
             try
             {
-                if (_enabled != null && _enabled.Value && d.current_page == BoardPage)
+                if (_enabled != null && _enabled.Value)
                 {
-                    UpdateSave(force: false);
-                    // 变体选择界面没有棋盘，不做任何改色
-                    if (MV.current_variant != "")
+                    if (d.current_page == BoardPage)
                     {
-                        RecolorBoard(d);
+                        UpdateSave(force: false);
+                        // 变体选择界面没有棋盘，不做任何改色
+                        if (MV.current_variant != "")
+                        {
+                            RecolorBoard(d);
+                        }
                     }
+                    // 左栏显示正确答案时（包括离开棋盘页后）都保持 14MV 配色
                     RecolorSolution(d);
                 }
             }
@@ -281,7 +284,12 @@ namespace MinesweeperTweaks
                     {
                         continue;
                     }
-                    ac.sp.color = MarkColor(ac, failed, solution: false);
+                    if (failed && TryGetCell(ac, out int cell) && IsHiddenCell(cell))
+                    {
+                        RecolorFailedCell(ac, cell);
+                        continue;
+                    }
+                    ac.sp.color = MarkColor(ac, solution: false);
                 }
             }
             ApplyGlyphScale(glyphs);
@@ -303,24 +311,59 @@ namespace MinesweeperTweaks
             }
         }
 
-        // 棋盘与左栏答案的字形颜色：trap 用旗标色、数字/space 用前景色；
-        // 左栏答案的 no 用提示色以便与数字区分，右侧棋盘的 no 保持前景色；
-        // 失败状态下玩家放错的 trap/no 用错误色
-        private static Color MarkColor(AlienCharacter ac, bool failed, bool solution)
+        // 失败后右侧棋盘的隐藏格跟随正确答案显示字形（雷 trap、非雷 no）；
+        // 玩家填写与答案不一致（未填视作 no）时用纯错误色标红
+        private static void RecolorFailedCell(AlienCharacter ac, int cell)
         {
-            string text = ac.alien_txt;
-            if (failed && (text == "trap" || text == "no") && MV.isMine2 != null)
+            bool isMine = MV.isMine2 != null && cell < MV.isMine2.Length && MV.isMine2[cell];
+            string answer = isMine ? "trap" : "no";
+            if (ac.alien_txt != answer)
             {
-                int index = ac.line * 5 + ac.line_x;
-                if (index >= 0 && index < MV.isMine2.Length)
+                Sprite sprite = GetWordSprite(answer);
+                if (sprite != null)
                 {
-                    bool wrong = text == "trap" ? !MV.isMine2[index] : MV.isMine2[index];
-                    if (wrong)
+                    if (ac.sp.sprite != sprite)
                     {
-                        return _palette.Error;
+                        ac.sp.sprite = sprite;
                     }
+                    // 同步字形文本，避免下方翻译仍显示玩家原来的标记
+                    ac.alien_txt = answer;
+                    ac.UpdateEarthText();
                 }
             }
+            int mark = MV.isMine != null && cell < MV.isMine.Length ? MV.isMine[cell] : 0;
+            bool wrong = (mark == 2) != isMine;
+            ac.sp.color = wrong ? _palette.Error : (isMine ? _palette.Flag : _palette.Foreground);
+        }
+
+        private static bool TryGetCell(AlienCharacter ac, out int cell)
+        {
+            cell = ac.line * 5 + ac.line_x;
+            return ac.line >= 0 && ac.line < 5 && ac.line_x >= 0 && ac.line_x < 5;
+        }
+
+        private static bool IsHiddenCell(int cell)
+        {
+            return MV.current_board != null && cell >= 0 && cell < MV.current_board.Length
+                && MV.current_board[cell] <= -2;
+        }
+
+        private static Sprite GetWordSprite(string word)
+        {
+            if (_wordSprites.TryGetValue(word, out Sprite sprite) && sprite != null)
+            {
+                return sprite;
+            }
+            sprite = Resources.Load<Sprite>("Shapes2D Sprites/" + word);
+            _wordSprites[word] = sprite;
+            return sprite;
+        }
+
+        // 棋盘与左栏答案的字形颜色：trap 用旗标色、数字/space 用前景色；
+        // 左栏答案的 no 用提示色以便与数字区分，右侧棋盘的 no 保持前景色
+        private static Color MarkColor(AlienCharacter ac, bool solution)
+        {
+            string text = ac.alien_txt;
             if (text == "trap")
             {
                 return _palette.Flag;
@@ -341,7 +384,7 @@ namespace MinesweeperTweaks
                 {
                     continue;
                 }
-                ac.sp.color = MarkColor(ac, failed: false, solution: true);
+                ac.sp.color = MarkColor(ac, solution: true);
             }
         }
 
@@ -428,11 +471,11 @@ namespace MinesweeperTweaks
             UpdateCellBackdrops(d);
         }
 
-        // 答错显示正确答案时，给左栏整块区域铺 14MV 背景色，其余页面不显示
+        // 只要左栏显示正确答案（不论当前在哪一页），就给左栏整块区域铺 14MV 背景色
         private static void UpdateSolutionBackdrop()
         {
             Draw d = Global.manager;
-            if (d == null || !_enabled.Value || d.current_page != BoardPage || !ShowsSolution(d))
+            if (d == null || !_enabled.Value || !ShowsSolution(d))
             {
                 if (_solutionBackdrop != null && _solutionBackdrop.gameObject.activeSelf)
                 {
@@ -452,6 +495,9 @@ namespace MinesweeperTweaks
         {
             List<CellFrame> frames = CollectCellFrames(d);
             int used = 0;
+            int marksUsed = 0;
+            bool failed = MV.state == "fail";
+            Vector3 glyphScale = BoardGlyphScale(d);
             if (frames.Count == 25 && MV.current_board != null && MV.current_board.Length == 25)
             {
                 int[] cols = RankCells(frames, f => f.Center.x, true);
@@ -464,17 +510,28 @@ namespace MinesweeperTweaks
                     {
                         continue;
                     }
-                    if (MV.current_board[row * 5 + col] > -2)
+                    int cell = row * 5 + col;
+                    if (MV.current_board[cell] <= -2)
                     {
-                        continue;
+                        Shape shape = GetCellShape(d, used);
+                        if (shape != null)
+                        {
+                            used++;
+                            ApplyShape(shape, frames[i].Center, frames[i].Size, CellZ, _palette.Unrevealed);
+                        }
+                        // 失败时未填的格子视作 no：在空格上补画正确答案字形，非雷格为 no（前景色），雷格为 trap（混合后的错误色）
+                        if (failed && MV.isMine != null && MV.isMine2 != null
+                            && cell < MV.isMine.Length && cell < MV.isMine2.Length
+                            && MV.isMine[cell] == 0)
+                        {
+                            SpriteRenderer mark = GetInferredMark(marksUsed);
+                            if (mark != null)
+                            {
+                                marksUsed++;
+                                ApplyInferredMark(mark, frames[i].Center, glyphScale, MV.isMine2[cell]);
+                            }
+                        }
                     }
-                    Shape shape = GetCellShape(d, used);
-                    if (shape == null)
-                    {
-                        continue;
-                    }
-                    used++;
-                    ApplyShape(shape, frames[i].Center, frames[i].Size, CellZ, _palette.Unrevealed);
                 }
             }
             for (int i = used; i < _cellBackdrops.Count; i++)
@@ -485,6 +542,91 @@ namespace MinesweeperTweaks
                     shape.gameObject.SetActive(false);
                 }
             }
+            for (int i = marksUsed; i < _inferredMarks.Count; i++)
+            {
+                SpriteRenderer mark = _inferredMarks[i];
+                if (mark != null && mark.gameObject.activeSelf)
+                {
+                    mark.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        // 与棋盘字形保持同样大小：直接取当前已应用 symbol_scale 的字形缩放
+        private static Vector3 BoardGlyphScale(Draw d)
+        {
+            if (d.alien_right_text_down != null)
+            {
+                foreach (AlienCharacter ac in d.alien_right_text_down)
+                {
+                    if (ac != null && ac.sp != null && ac.gameObject.activeInHierarchy)
+                    {
+                        return ac.sp.transform.localScale;
+                    }
+                }
+            }
+            return Vector3.one * _symbolScale.Value;
+        }
+
+        private static SpriteRenderer GetInferredMark(int index)
+        {
+            while (_inferredMarks.Count <= index)
+            {
+                GameObject go = new GameObject($"MinesweeperTweaks Inferred {_inferredMarks.Count}");
+                _inferredMarks.Add(go.AddComponent<SpriteRenderer>());
+            }
+            SpriteRenderer mark = _inferredMarks[index];
+            if (mark == null)
+            {
+                GameObject go = new GameObject($"MinesweeperTweaks Inferred {index}");
+                mark = go.AddComponent<SpriteRenderer>();
+                _inferredMarks[index] = mark;
+            }
+            return mark;
+        }
+
+        private static void ApplyInferredMark(SpriteRenderer mark, Vector2 center, Vector3 scale, bool isMine)
+        {
+            Sprite sprite = GetWordSprite(isMine ? "trap" : "no");
+            if (mark == null || sprite == null)
+            {
+                return;
+            }
+            if (!mark.gameObject.activeSelf)
+            {
+                mark.gameObject.SetActive(true);
+            }
+            if (mark.sprite != sprite)
+            {
+                mark.sprite = sprite;
+            }
+            Transform t = mark.transform;
+            Vector3 position = new Vector3(center.x, center.y, 0f);
+            if (t.position != position)
+            {
+                t.position = position;
+            }
+            if (t.localScale != scale)
+            {
+                t.localScale = scale;
+            }
+            // 未填视作 no：雷格为错误的 no，显示正确答案 trap 并标红；非雷格为正确的 no
+            Color color = isMine ? BlendWithBackground(_palette.Error) : _palette.Foreground;
+            if (mark.color != color)
+            {
+                mark.color = color;
+            }
+        }
+
+        // 与背景色混合，沿用游戏 DefaultColor(3) 的混色比例（40% 前景 + 60% 背景），避免纯红过于刺眼
+        private static Color BlendWithBackground(Color color)
+        {
+            Color bg = _palette.Background;
+            return new Color(
+                (color.r + bg.r * 1.5f) / 2.5f,
+                (color.g + bg.g * 1.5f) / 2.5f,
+                (color.b + bg.b * 1.5f) / 2.5f,
+                color.a);
         }
 
         // 取 25 个格子边框的实际位置和大小，兼容 InterfaceTweaks 的紧凑/居中布局调整
@@ -622,6 +764,13 @@ namespace MinesweeperTweaks
                 if (shape != null && shape.gameObject.activeSelf)
                 {
                     shape.gameObject.SetActive(false);
+                }
+            }
+            foreach (SpriteRenderer mark in _inferredMarks)
+            {
+                if (mark != null && mark.gameObject.activeSelf)
+                {
+                    mark.gameObject.SetActive(false);
                 }
             }
         }

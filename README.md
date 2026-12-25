@@ -15,7 +15,8 @@ wow. such identical. very exact. much same. wow.
 ## Features
 
 - Recolors the bottom-right area of the board page during a round to the 14MV palette; everything else keeps the original MFA theme.
-- The "correct answer" shown in the left panel after a wrong answer also uses the 14MV palette.
+- The "correct answer" shown in the left panel after a wrong answer also uses the 14MV palette: the whole left panel gets a `BackgroundColor` backdrop, `trap` uses the flag color, `no` uses the hint color, and numbers/`space` use the foreground color; it stays styled after leaving the board page.
+- After a failed answer, hidden cells on the right board follow the correct answer (mines show `trap`, safe cells show `no`); cells where your input differs from the answer (unfilled counts as `no`) are shown in `ErrorColor`; unfilled mine cells, whose error is inferred, use `ErrorColor` blended with the background color.
 - Shrinks the glyphs on the board.
 - Reads `BackgroundColor`, `ForegroundColor`, `FlagColor`, `UnrevealedCellColor`, `HintColor` and `ErrorColor` from `Options` in 14MV's `minevar_v2.save` by default; changing colors in 14MV takes effect the next time you enter the board page, with no restart of MFA needed.
 - Supports overriding the six colors (background, foreground, flag, unrevealed, hint, error) in `.cfg`, and scaling the board glyphs with `symbol_scale`.
@@ -38,7 +39,9 @@ After completing 1 geography test, the game announces and unlocks "14 Minesweepe
 | Number/`space`/`no` glyphs and cell borders                           | `ForegroundColor`     | `[colors] foreground` |
 | `trap` (flag) glyphs                                                  | `FlagColor`           | `[colors] flag`       |
 | `no` (non-mine) glyphs in the left-panel answer                       | `HintColor`           | `[colors] hint`       |
-| Wrong marks on a failed board                                         | `ErrorColor`          | `[colors] error`      |
+| Hidden cells filled wrongly by the player on fail | `ErrorColor` | `[colors] error` |
+| Drawn `trap` glyph on unfilled mine cells after fail | `ErrorColor` blended with `BackgroundColor` | `[colors] error` / `background` |
+| Drawn `no` glyph on unfilled safe cells after fail | `ForegroundColor` | `[colors] foreground` |
 
 If the save is missing, fields are missing, or parsing fails, the mod falls back to the 14MV defaults (background `#373737`, foreground `#FFFFFF`, flag `#FFBF00`, unrevealed cell `#000000`, hint `#009800`, error `#FF0000`) and logs a warning once.
 
