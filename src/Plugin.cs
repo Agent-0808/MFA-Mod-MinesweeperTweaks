@@ -28,6 +28,9 @@ namespace MinesweeperTweaks
         private const string SolutionTitle = "correct answer";
         private const string LabelKey = "MessageFromAliens.Label";
         private const string GateKey = "MessageFromAliens.Gate";
+        private const string PageKey = "MessageFromAliens.Page";
+        // 14MV 六色设置归入 ModSettings 的颜色子页面
+        private const string ColorPage = "2e1 detrap de variant de color";
         // 游戏自身的门令牌：赢 1 道 geography 谜题后解锁小游戏页，未解锁时 ModSettings 不显示本 mod 的设置
         private const string Gate = "[geography-riddle-1]";
         // 页面坐标系：宽 24 列（x 从 -12 到 12），高 9 行（y 从 -6.75 到 6.75）
@@ -131,17 +134,17 @@ namespace MinesweeperTweaks
             _savePath = Config.Bind("general", "save_path", "", Described(
                 "Path to 14 Minesweeper Variants' minevar_v2.save. Leave empty to auto-detect.", "2e1 detrap de variant de data warehouse position"));
             _background = Config.Bind("colors", "background", "", Described(
-                "Board backdrop color as RRGGBB. Leave empty to read it from the 14mv save.", "back color"));
+                "Board backdrop color as RRGGBB. Leave empty to read it from the 14mv save.", "back color", ColorPage));
             _foreground = Config.Bind("colors", "foreground", "", Described(
-                "Board foreground color as RRGGBB. Leave empty to read it from the 14mv save.", "word color"));
+                "Board foreground color as RRGGBB. Leave empty to read it from the 14mv save.", "word color", ColorPage));
             _flag = Config.Bind("colors", "flag", "", Described(
-                "Board trap mark color as RRGGBB. Leave empty to read it from the 14mv save.", "trap color"));
+                "Board trap mark color as RRGGBB. Leave empty to read it from the 14mv save.", "trap color", ColorPage));
             _unrevealed = Config.Bind("colors", "unrevealed", "", Described(
-                "Unrevealed cell color as RRGGBB. Leave empty to read it from the 14mv save.", "hide color"));
+                "Unrevealed cell color as RRGGBB. Leave empty to read it from the 14mv save.", "hide color", ColorPage));
             _hint = Config.Bind("colors", "hint", "", Described(
-                "Non-mine (no) mark color as RRGGBB. Leave empty to read it from the 14mv save.", "safe color"));
+                "Non-mine (no) mark color as RRGGBB. Leave empty to read it from the 14mv save.", "safe color", ColorPage));
             _error = Config.Bind("colors", "error", "", Described(
-                "Wrong mark color as RRGGBB. Leave empty to read it from the 14mv save.", "wrong color"));
+                "Wrong mark color as RRGGBB. Leave empty to read it from the 14mv save.", "wrong color", ColorPage));
             _paintEnabled = Config.Bind("paint", "enabled", true, Described(
                 "Show the paint button on the minesweeper board and allow freehand drawing.", "paint"));
             _paintTransparency = Config.Bind("paint", "transparency", true, Described(
@@ -155,12 +158,19 @@ namespace MinesweeperTweaks
             Config.SettingChanged += OnSettingChanged;
         }
 
-        private static ConfigDescription Described(string description, string label) =>
-            new ConfigDescription(description, null, Tags(label));
+        private static ConfigDescription Described(string description, string label, string page = null) =>
+            new ConfigDescription(description, null, Tags(label, page));
 
-        // ModSettings 标签：显示名 + 解锁条件（游戏解锁小游戏页后才显示该设置）
-        private static Dictionary<string, string> Tags(string label) =>
-            new Dictionary<string, string> { [LabelKey] = label, [GateKey] = Gate };
+        // ModSettings 标签：显示名 + 解锁条件（游戏解锁小游戏页后才显示该设置）+ 可选的子页面名
+        private static Dictionary<string, string> Tags(string label, string page = null)
+        {
+            var tags = new Dictionary<string, string> { [LabelKey] = label, [GateKey] = Gate };
+            if (page != null)
+            {
+                tags[PageKey] = page;
+            }
+            return tags;
+        }
 
         private static void OnSettingChanged(object sender, SettingChangedEventArgs args)
         {
