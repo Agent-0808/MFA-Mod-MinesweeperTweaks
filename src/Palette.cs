@@ -40,6 +40,20 @@ namespace MinesweeperTweaks
         private const string SaveFileName = "minevar_v2.save";
         private const string UserDataDir = "Minesweeper Variants";
 
+        // 14MV 默认画图预设色（Options.PaintColorPresets），存档不可读时使用
+        internal static readonly Color[] DefaultPaintColors =
+        {
+            new Color(1f, 1f, 0f),
+            new Color(1f, 0f, 0f),
+            new Color(0f, 0f, 1f),
+            new Color(0.63f, 0.13f, 0.94f),
+            new Color(1f, 1f, 1f),
+            new Color(0f, 1f, 1f),
+            new Color(1f, 0.65f, 0f),
+            new Color(0f, 1f, 0f),
+            new Color(1f, 0f, 0.65625f),
+        };
+
         // 配置留空时自动探测存档位置；均不存在时返回第一个候选路径用于日志提示
         internal static string ResolveSavePath(string overridePath)
         {
@@ -124,11 +138,50 @@ namespace MinesweeperTweaks
             }
         }
 
+        // 读取 14MV 存档中的画图预设色（Options.PaintColorPresets）；缺失或解析失败返回 null
+        internal static List<Color> LoadPaintColors(string path)
+        {
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+            try
+            {
+                JObject root = JObject.Parse(File.ReadAllText(path));
+                if (!(root["Options"] is JObject options) || !(options["PaintColorPresets"] is JArray presets))
+                {
+                    return null;
+                }
+                List<Color> colors = new List<Color>();
+                foreach (JToken token in presets)
+                {
+                    if (TryReadColor(token, out Color color))
+                    {
+                        colors.Add(color);
+                    }
+                }
+                return colors.Count > 0 ? colors : null;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
         private static void ReadColor(JToken token, ref Color color)
         {
+            if (TryReadColor(token, out Color parsed))
+            {
+                color = parsed;
+            }
+        }
+
+        private static bool TryReadColor(JToken token, out Color color)
+        {
+            color = default;
             if (!(token is JObject obj))
             {
-                return;
+                return false;
             }
             try
             {
@@ -139,20 +192,23 @@ namespace MinesweeperTweaks
                         obj.Value<int>("g8") / 255f,
                         obj.Value<int>("b8") / 255f,
                         obj["a8"] != null ? obj.Value<int>("a8") / 255f : 1f);
+                    return true;
                 }
-                else if (obj["r"] != null && obj["g"] != null && obj["b"] != null)
+                if (obj["r"] != null && obj["g"] != null && obj["b"] != null)
                 {
                     color = new Color(
                         obj.Value<float>("r"),
                         obj.Value<float>("g"),
                         obj.Value<float>("b"),
                         obj["a"] != null ? obj.Value<float>("a") : 1f);
+                    return true;
                 }
             }
             catch (Exception)
             {
-                // 单个颜色字段格式异常时沿用该颜色的默认值
+                // 单个颜色字段格式异常时按未读到该颜色处理
             }
+            return false;
         }
 
         internal static bool TryParseHex(string value, out Color color)

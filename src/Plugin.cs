@@ -21,9 +21,9 @@ namespace MinesweeperTweaks
     {
         public const string Guid = "0808.messagefromaliens.minesweepertweaks";
         public const string Name = "MinesweeperTweaks";
-        public const string Version = "0.2.0";
+        public const string Version = "0.3.0";
 
-        private const string BoardPage = "2e1 detrap de variant";
+        internal const string BoardPage = "2e1 detrap de variant";
         // 答错后游戏在左栏显示的正确答案页标题（游戏词 ID）
         private const string SolutionTitle = "correct answer";
         private const string LabelKey = "MessageFromAliens.Label";
@@ -48,8 +48,14 @@ namespace MinesweeperTweaks
         private static ConfigEntry<string> _unrevealed;
         private static ConfigEntry<string> _hint;
         private static ConfigEntry<string> _error;
+        private static ConfigEntry<bool> _paintEnabled;
+        private static ConfigEntry<string> _paintColors;
+        private static ConfigEntry<float> _paintStrokeWidth;
 
         private static ManualLogSource _log;
+        private static List<Color> _savePaintColors;
+        // 仅在游戏 Draw.Update 执行期间为 true，用于画图模式屏蔽棋盘命中
+        private static bool _inGameUpdate;
         private static Palette _savePalette = Palette.Default;
         private static Palette _palette = Palette.Default;
         private static Color? _overrideBackground;
@@ -75,6 +81,8 @@ namespace MinesweeperTweaks
         {
             _log = Logger;
             BindConfig();
+            Paint.Enabled = _paintEnabled.Value;
+            Paint.StrokeWidth = _paintStrokeWidth.Value;
             ParseOverrides();
             UpdateSave(force: true);
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
@@ -91,6 +99,14 @@ namespace MinesweeperTweaks
             catch (Exception e)
             {
                 _log?.LogError($"MinesweeperTweaks 棋盘背景更新失败：{e}");
+            }
+            try
+            {
+                Paint.Tick(Global.manager, NormalForeground());
+            }
+            catch (Exception e)
+            {
+                _log?.LogError($"MinesweeperTweaks 涂鸦更新失败：{e}");
             }
         }
 
@@ -124,6 +140,14 @@ namespace MinesweeperTweaks
                 "Non-mine (no) mark color as RRGGBB. Leave empty to read it from the 14mv save.", "safe color"));
             _error = Config.Bind("colors", "error", "", Described(
                 "Wrong mark color as RRGGBB. Leave empty to read it from the 14mv save.", "wrong color"));
+            _paintEnabled = Config.Bind("paint", "enabled", true, Described(
+                "Show the paint button on the minesweeper board and allow freehand drawing.", "paint"));
+            _paintColors = Config.Bind("paint", "colors", "", Described(
+                "Paint preset colors as comma-separated RRGGBB. Leave empty to read PaintColorPresets from the 14mv save.", "paint color"));
+            _paintStrokeWidth = Config.Bind("paint", "stroke_width", 0.08f, new ConfigDescription(
+                "Width of paint strokes in board units (1 = one cell).",
+                new AcceptableValueRange<float>(0.02f, 0.3f),
+                Tags("paint line")));
             Config.SettingChanged += OnSettingChanged;
         }
 
@@ -195,6 +219,27 @@ namespace MinesweeperTweaks
                 }
                 UpdateSave(force: true);
                 ApplyToCurrentPage();
+                return;
+            }
+            if (args.ChangedSetting == _paintEnabled)
+            {
+                Paint.Enabled = _paintEnabled.Value;
+                Draw d = Global.manager;
+                if (d != null && d.current_page == BoardPage)
+                {
+                    // 重绘页面以重建或移除画图按钮
+                    d.UpdateText("a");
+                }
+                return;
+            }
+            if (args.ChangedSetting == _paintColors)
+            {
+                RebuildPaintColors();
+                return;
+            }
+            if (args.ChangedSetting == _paintStrokeWidth)
+            {
+                Paint.StrokeWidth = _paintStrokeWidth.Value;
             }
         }
 
@@ -250,11 +295,13 @@ namespace MinesweeperTweaks
             if (PaletteLoader.TryLoadSave(path, out Palette save, out string error))
             {
                 _savePalette = save;
+                _savePaintColors = PaletteLoader.LoadPaintColors(path);
                 _saveErrorLogged = false;
             }
             else
             {
                 _savePalette = Palette.Default;
+                _savePaintColors = null;
                 // 没有 14MV 存档时把默认色写入空的颜色配置，方便在 ModSettings 中查看和修改
                 FillDefaultColors();
                 if (!_saveErrorLogged)
@@ -264,6 +311,7 @@ namespace MinesweeperTweaks
                 }
             }
             RebuildPalette();
+            RebuildPaintColors();
         }
 
         private static void FillDefaultColors()
@@ -306,6 +354,43 @@ namespace MinesweeperTweaks
             };
         }
 
+        // 画图预设色优先级：配置覆盖 > 14MV 存档 PaintColorPresets > 内置 14MV 默认 9 色
+        private static void RebuildPaintColors()
+        {
+            List<Color> colors = ParsePaintColors(_paintColors.Value);
+            if (colors == null || colors.Count == 0)
+            {
+                colors = _savePaintColors != null && _savePaintColors.Count > 0
+                    ? new List<Color>(_savePaintColors)
+                    : new List<Color>(PaletteLoader.DefaultPaintColors);
+            }
+            Paint.Colors = colors;
+        }
+
+        private static List<Color> ParsePaintColors(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return null;
+            }
+            List<Color> colors = new List<Color>();
+            foreach (string part in value.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (PaletteLoader.TryParseHex(part, out Color color))
+                {
+                    colors.Add(color);
+                }
+                else
+                {
+                    _log?.LogWarning($"paint.colors: 无法解析颜色 '{part}'，已忽略");
+                }
+            }
+            return colors;
+        }
+
+        private static Color NormalForeground() =>
+            _enabled.Value ? _palette.Foreground : Global.FrontColor();
+
         private static void ApplyToCurrentPage()
         {
             Draw d = Global.manager;
@@ -341,11 +426,14 @@ namespace MinesweeperTweaks
         {
             try
             {
+                if (d.current_page == BoardPage)
+                {
+                    UpdateSave(force: false);
+                }
                 if (_enabled != null && _enabled.Value)
                 {
                     if (d.current_page == BoardPage)
                     {
-                        UpdateSave(force: false);
                         // 变体选择界面没有棋盘，不做任何改色
                         if (MV.current_variant != "")
                         {
@@ -355,6 +443,8 @@ namespace MinesweeperTweaks
                     // 左栏显示正确答案时（包括离开棋盘页后）都保持 14MV 配色
                     RecolorSolution(d);
                 }
+                // 画图按钮独立于配色总开关
+                Paint.OnBoardDrawn(d, NormalForeground());
             }
             catch (Exception e)
             {
@@ -861,6 +951,94 @@ namespace MinesweeperTweaks
                 if (mark != null && mark.gameObject.activeSelf)
                 {
                     mark.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        // 新题或切换变体（MV.NewBoard）时清空涂鸦并退出画图模式
+        [HarmonyPatch(typeof(MV), nameof(MV.NewBoard))]
+        private static class MVNewBoardPatch
+        {
+            private static void Postfix()
+            {
+                Paint.Reset();
+            }
+        }
+
+        // 标记游戏自身的 Draw.Update 执行区间：只有在区间内才屏蔽棋盘指针命中
+        [HarmonyPatch(typeof(Draw), "Update")]
+        private static class DrawUpdatePatch
+        {
+            [HarmonyPrefix]
+            [HarmonyPriority(Priority.Last)]
+            private static void Prefix()
+            {
+                _inGameUpdate = true;
+            }
+
+            [HarmonyPostfix]
+            [HarmonyPriority(Priority.First)]
+            private static void Postfix()
+            {
+                _inGameUpdate = false;
+            }
+
+            [HarmonyFinalizer]
+            private static void Finalizer()
+            {
+                _inGameUpdate = false;
+            }
+        }
+
+        // 画图模式下让游戏 Update 的棋盘命中判定拿到棋盘外坐标，避免触发扫雷标记；
+        // 涂鸦自身在 LateUpdate 中直接转换真实鼠标坐标，不受此补丁影响
+        [HarmonyPatch(typeof(Camera), nameof(Camera.ScreenToWorldPoint), typeof(Vector3))]
+        private static class ScreenToWorldPointPatch
+        {
+            private static void Postfix(ref Vector3 __result)
+            {
+                if (!_inGameUpdate)
+                {
+                    return;
+                }
+                try
+                {
+                    if (Paint.BlocksBoardPointer())
+                    {
+                        __result = new Vector3(-1000f, -1000f, 0f);
+                    }
+                }
+                catch (Exception e)
+                {
+                    _log?.LogError($"MinesweeperTweaks 画图模式屏蔽指针失败：{e}");
+                }
+            }
+        }
+
+        [HarmonyPatch(typeof(HardwareCursor), nameof(HardwareCursor.Apply))]
+        private static class HardwareCursorApplyPatch
+        {
+            private static void Prefix(ref Color c)
+            {
+                try
+                {
+                    if (Paint.TryGetCursorColor(ref c))
+                    {
+                        return;
+                    }
+                    // 非画图模式悬停在画图按钮上时使用游戏的可点击光标色
+                    if (Paint.HoverButton())
+                    {
+                        Draw d = Global.manager;
+                        if (d != null && c == d.DefaultColor(5))
+                        {
+                            c = d.DefaultColor(0);
+                        }
+                    }
+                }
+                catch (Exception e)
+                {
+                    _log?.LogError($"MinesweeperTweaks 涂鸦光标失败：{e}");
                 }
             }
         }
