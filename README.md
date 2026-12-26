@@ -18,6 +18,7 @@ wow. such identical. very exact. much same. wow.
 - The "correct answer" shown in the left panel after a wrong answer also uses the 14MV palette: the whole left panel gets a `BackgroundColor` backdrop, `trap` uses the flag color, `no` uses the hint color, and numbers/`space` use the foreground color; it stays styled after leaving the board page.
 - After a failed answer, hidden cells on the right board follow the correct answer (mines show `trap`, safe cells show `no`); cells where your input differs from the answer (unfilled counts as `no`) are shown in `ErrorColor`; unfilled mine cells, whose error is inferred, use `ErrorColor` blended with the background color.
 - Shrinks the glyphs on the board.
+- Adds freehand drawing on the board page (see [Drawing](#drawing)).
 - Reads `BackgroundColor`, `ForegroundColor`, `FlagColor`, `UnrevealedCellColor`, `HintColor` and `ErrorColor` from `Options` in 14MV's `minevar_v2.save` by default; changing colors in 14MV takes effect the next time you enter the board page, with no restart of MFA needed.
 - Supports overriding the six colors (background, foreground, flag, unrevealed, hint, error) in `.cfg`, and scaling the board glyphs with `symbol_scale`.
 - Optional [Mod Settings](https://github.com/sparr/messagefromaliens-mod-ModSettings) integration: all options can be adjusted in-game and apply immediately.
@@ -26,6 +27,19 @@ wow. such identical. very exact. much same. wow.
 - Compatible with [SyntaxTint](https://github.com/Agent-0808/MFA-Mod-SyntaxTint): the board glyphs always use the 14MV palette, and syntax highlighting on other pages is unaffected.
 
 ![Correct answer after a failed answer](.github/imgs/mfa-answer.jpg)
+
+## Drawing
+
+![Doodling on the board](.github/imgs/mfa-paint.jpg)
+
+Click the button at the bottom-right of the board page to enter drawing mode and draw freely over the whole bottom-right board area.
+
+- Hold the left button to draw freehand strokes.
+- Hold the right button and touch any stroke to erase it entirely.
+- Scroll the mouse wheel to cycle through preset colors.
+- Press `Ctrl+Z` to undo the last stroke.
+- Drawing mode does not trigger the original left/right mouse button actions.
+- Click the button again to leave drawing mode; strokes remain and are shown half-transparent.
 
 ## Unlock condition
 
@@ -68,6 +82,10 @@ On first launch the mod generates `BepInEx/config/0808.messagefromaliens.mineswe
 - `[general] line_alpha`: opacity of the 5×5 cell borders, default `1` (solid), range `0`–`1`; `0.25` is the game default.
 - `[colors] background` / `foreground` / `flag` / `unrevealed` / `hint` / `error`: hex `RRGGBB`; leave empty to follow the 14MV save, or fill in to override.
   - When no readable 14MV save is found, empty color fields are filled with the 14MV defaults so they can be viewed and edited in Mod Settings; clear them to follow the save again after installing 14MV.
+- `[paint] enabled`: show the paint button and enable drawing, default `true`.
+- `[paint] transparency`: show strokes half-transparent after leaving drawing mode, default `true` (standalone switch; does not read the 14MV save).
+- `[paint] colors`: comma-separated `RRGGBB` preset colors; leave empty to follow `PaintColorPresets` in the 14MV save (falls back to the 14MV default 9 colors).
+- `[paint] stroke_width`: stroke width in board units (1 = one cell), default `0.08`, range `0.02`–`0.3`.
 
 ```ini
 [general]
@@ -85,6 +103,12 @@ flag =
 unrevealed =
 hint =
 error =
+
+[paint]
+enabled = true
+transparency = true
+colors =
+stroke_width = 0.08
 ```
 
 ## Related projects

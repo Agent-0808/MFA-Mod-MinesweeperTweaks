@@ -18,6 +18,7 @@
 - 答错后左侧面板显示的“正确答案”也使用 14MV 配色：左栏整块铺 `BackgroundColor` 底板，`trap` 为旗标色、`no` 为提示色、数字/`space` 为前景色；离开棋盘页后该配色仍会保留。
 - 失败后右侧棋盘的隐藏格字形跟随正确答案（雷显示 `trap`、非雷显示 `no`），玩家填写与答案不一致（未填视作 `no`）时用 `ErrorColor` 标红；其中未填的雷格为推断出的错误，使用与背景色混合的 `ErrorColor`。
 - 缩小棋盘中符号大小
+- 支持在棋盘页自由涂鸦（详见[涂鸦](#涂鸦)）。
 - 默认读取 14MV 存档 `minevar_v2.save` 的 `Options` 配色；在 14MV 里改色后重新进入棋盘页即可生效，无需重启 MFA。
 - 支持用 `.cfg` 覆盖背景、前景、旗标、未翻开格、提示色、错误色六个颜色，并可用 `symbol_scale` 缩放棋盘字形。
 - 可选联动 [Mod Settings](https://github.com/sparr/messagefromaliens-mod-ModSettings)，所有选项都可以在游戏内实时调整并立即生效。
@@ -26,6 +27,19 @@
 - 与 [SyntaxTint](https://github.com/Agent-0808/MFA-Mod-SyntaxTint) 兼容：棋盘字形始终为 14MV 配色，其他页面的语法高亮不受影响。
 
 ![答错后的正确答案](.github/imgs/mfa-answer.jpg)
+
+## 涂鸦
+
+![棋盘上的涂鸦](.github/imgs/mfa-paint.jpg)
+
+在棋盘页点击右下角的按钮进入涂鸦模式，可以在整个右下棋盘区域自由手绘。
+
+- 按住左键自由画线。
+- 按住右键划过任意一笔即可整笔擦除。
+- 滚动鼠标滚轮在预设颜色间切换。
+- 按 `Ctrl+Z` 撤销最后一笔。
+- 涂鸦模式下不会触发原有鼠标左键/右键功能。
+- 再次点击按钮退出涂鸦模式，笔迹保留并以半透明显示。
 
 ## 解锁条件
 
@@ -68,6 +82,10 @@
 - `[general] line_alpha`：5×5 格子边框透明度，默认 `1`（实心），范围 `0`～`1`；`0.25` 为游戏原默认。
 - `[colors] background` / `foreground` / `flag` / `unrevealed` / `hint` / `error`：十六进制 `RRGGBB`，留空跟随 14MV 存档，填写则覆盖。
   - 未检测到可读的 14MV 存档时，会自动把空的颜色配置填入 14MV 默认值，方便在 Mod Settings 中查看和修改；之后安装 14MV 时清空这些字段即可重新跟随存档。
+- `[paint] enabled`：显示画图按钮并启用涂鸦，默认 `true`。
+- `[paint] transparency`：离开涂鸦模式后笔迹是否半透明显示，默认 `true`（独立开关，不读取 14MV 存档）。
+- `[paint] colors`：逗号分隔的 `RRGGBB` 预设色；留空跟随 14MV 存档的 `PaintColorPresets`（不可读时使用 14MV 默认 9 色）。
+- `[paint] stroke_width`：笔画宽度（1 = 一格边长），默认 `0.08`，范围 `0.02`～`0.3`。
 
 ```ini
 [general]
@@ -85,6 +103,12 @@ flag =
 unrevealed =
 hint =
 error =
+
+[paint]
+enabled = true
+transparency = true
+colors =
+stroke_width = 0.08
 ```
 
 ## 相关项目
