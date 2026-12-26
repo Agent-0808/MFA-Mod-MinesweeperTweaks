@@ -49,6 +49,7 @@ namespace MinesweeperTweaks
         private static ConfigEntry<string> _hint;
         private static ConfigEntry<string> _error;
         private static ConfigEntry<bool> _paintEnabled;
+        private static ConfigEntry<bool> _paintTransparency;
         private static ConfigEntry<string> _paintColors;
         private static ConfigEntry<float> _paintStrokeWidth;
 
@@ -82,6 +83,7 @@ namespace MinesweeperTweaks
             _log = Logger;
             BindConfig();
             Paint.Enabled = _paintEnabled.Value;
+            Paint.TransparencyEnabled = _paintTransparency.Value;
             Paint.StrokeWidth = _paintStrokeWidth.Value;
             ParseOverrides();
             UpdateSave(force: true);
@@ -115,7 +117,7 @@ namespace MinesweeperTweaks
             _enabled = Config.Bind("general", "enabled", true, Described(
                 "Apply the 14 Minesweeper Variants palette to the board area.", "detrap color"));
             _answerBoard = Config.Bind("general", "answer_board", true, Described(
-                "Reveal the correct answer on the right board after failing and mark wrong cells in red.", "mark correct answer in game plane"));
+                "Reveal the correct answer on the right board after failing and mark wrong cells in red.", "mark correct answer in chessboard"));
             _answerLeft = Config.Bind("general", "answer_left", true, Described(
                 "Apply the 14mv palette to the correct answer page in the left panel.", "correct answer de page color"));
             _symbolScale = Config.Bind("general", "symbol_scale", 0.75f, new ConfigDescription(
@@ -142,12 +144,14 @@ namespace MinesweeperTweaks
                 "Wrong mark color as RRGGBB. Leave empty to read it from the 14mv save.", "wrong color"));
             _paintEnabled = Config.Bind("paint", "enabled", true, Described(
                 "Show the paint button on the minesweeper board and allow freehand drawing.", "paint"));
+            _paintTransparency = Config.Bind("paint", "transparency", true, Described(
+                "Show paint strokes half-transparent after leaving paint mode.", "do transparent paint"));
             _paintColors = Config.Bind("paint", "colors", "", Described(
                 "Paint preset colors as comma-separated RRGGBB. Leave empty to read PaintColorPresets from the 14mv save.", "paint color"));
             _paintStrokeWidth = Config.Bind("paint", "stroke_width", 0.08f, new ConfigDescription(
                 "Width of paint strokes in board units (1 = one cell).",
                 new AcceptableValueRange<float>(0.02f, 0.3f),
-                Tags("paint line")));
+                Tags("paint line de width")));
             Config.SettingChanged += OnSettingChanged;
         }
 
@@ -230,6 +234,11 @@ namespace MinesweeperTweaks
                     // 重绘页面以重建或移除画图按钮
                     d.UpdateText("a");
                 }
+                return;
+            }
+            if (args.ChangedSetting == _paintTransparency)
+            {
+                Paint.TransparencyEnabled = _paintTransparency.Value;
                 return;
             }
             if (args.ChangedSetting == _paintColors)
@@ -1011,6 +1020,30 @@ namespace MinesweeperTweaks
                 catch (Exception e)
                 {
                     _log?.LogError($"MinesweeperTweaks 画图模式屏蔽指针失败：{e}");
+                }
+            }
+        }
+
+        // 画图模式下右键仅用于擦除：让游戏 Update 的物理射线落空，屏蔽右键查询词义及其它命中
+        [HarmonyPatch(typeof(Camera), nameof(Camera.ScreenPointToRay), typeof(Vector3))]
+        private static class ScreenPointToRayPatch
+        {
+            private static void Postfix(ref Ray __result)
+            {
+                if (!_inGameUpdate)
+                {
+                    return;
+                }
+                try
+                {
+                    if (Paint.BlocksWordLookup())
+                    {
+                        __result = new Ray(new Vector3(0f, 0f, -100f), Vector3.back);
+                    }
+                }
+                catch (Exception e)
+                {
+                    _log?.LogError($"MinesweeperTweaks 画图模式屏蔽右键查询失败：{e}");
                 }
             }
         }

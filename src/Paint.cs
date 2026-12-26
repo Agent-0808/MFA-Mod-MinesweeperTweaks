@@ -18,6 +18,9 @@ namespace MinesweeperTweaks
         private const float MinPointDistance = 0.03f;
         // 橡皮命中距离在画笔半宽之外额外增加的容差
         private const float EraserMargin = 0.12f;
+        // 离开画图模式后笔迹的透明度：14MV 以 sRGB 空间 0.5 混合，MFA 在 Linear 空间混合，
+        // 取 0.3 使屏幕上的混合结果接近 14MV 的观感
+        private const float InactiveAlpha = 0.3f;
         // 与棋盘底板一致的右下区域范围
         private const float ScreenHalfWidth = 12f;
         private const float ScreenHalfHeight = 6.75f;
@@ -30,6 +33,7 @@ namespace MinesweeperTweaks
         {
             internal readonly List<Vector2> Points = new List<Vector2>();
             internal LineRenderer Renderer;
+            internal Color BaseColor;
         }
 
         private static readonly List<Stroke> _strokes = new List<Stroke>();
@@ -37,8 +41,10 @@ namespace MinesweeperTweaks
         private static Stroke _activeStroke;
         private static bool _active;
         private static int _colorIndex;
+        private static float _appliedAlpha = 1f;
 
         internal static bool Enabled;
+        internal static bool TransparencyEnabled = true;
         internal static float StrokeWidth = 0.08f;
         // 当前预设颜色（sRGB），由 Plugin 在配置或 14MV 存档变化时重建
         internal static IReadOnlyList<Color> Colors = Array.Empty<Color>();
@@ -64,6 +70,10 @@ namespace MinesweeperTweaks
         // 画图模式下让游戏 Update 的棋盘命中判定拿不到棋盘内坐标
         internal static bool BlocksBoardPointer() => Enabled && _active && OnBoard(Global.manager);
 
+        // 画图模式下右键用于擦除，屏蔽游戏右键查询词义
+        internal static bool BlocksWordLookup() =>
+            Enabled && _active && OnBoard(Global.manager) && Input.GetMouseButton(1);
+
         // 页面重绘后重建画图按钮（文字槽位会被游戏复用，每次 UpdateText1 后都要重新写入）
         internal static void OnBoardDrawn(Draw d, Color normalColor)
         {
@@ -86,6 +96,7 @@ namespace MinesweeperTweaks
         {
             ReleaseStrokes();
             _active = false;
+            _appliedAlpha = 1f;
         }
 
         // 非画图模式下悬停在画图按钮上时返回 true，用于显示可点击光标
@@ -125,6 +136,7 @@ namespace MinesweeperTweaks
                 CycleColor();
             }
             ApplyButtonColor(normalColor);
+            ApplyStrokeAlpha();
             if (!_active)
             {
                 FinishStroke();
@@ -191,6 +203,37 @@ namespace MinesweeperTweaks
             }
         }
 
+        private static float StrokeAlpha() =>
+            _active || !TransparencyEnabled ? 1f : InactiveAlpha;
+
+        // 离开画图模式后笔迹变为半透明（可配置关闭），重新进入画图模式恢复不透明
+        private static void ApplyStrokeAlpha()
+        {
+            float alpha = StrokeAlpha();
+            if (Mathf.Approximately(alpha, _appliedAlpha))
+            {
+                return;
+            }
+            _appliedAlpha = alpha;
+            foreach (Stroke stroke in _strokes)
+            {
+                ApplyStrokeColor(stroke);
+            }
+        }
+
+        private static void ApplyStrokeColor(Stroke stroke)
+        {
+            LineRenderer line = stroke.Renderer;
+            if (line == null)
+            {
+                return;
+            }
+            Color color = stroke.BaseColor;
+            color.a = _appliedAlpha;
+            line.startColor = color;
+            line.endColor = color;
+        }
+
         private static void CycleColor()
         {
             float scroll = Input.mouseScrollDelta.y;
@@ -241,16 +284,18 @@ namespace MinesweeperTweaks
             line.useWorldSpace = true;
             line.startWidth = StrokeWidth;
             line.endWidth = StrokeWidth;
-            // LineRenderer 顶点颜色按线性值处理，与 Shape 一样先做 sRGB 转换
-            Color color = Palette.ToUnity(CurrentColor);
-            line.startColor = color;
-            line.endColor = color;
             line.numCapVertices = 2;
             line.numCornerVertices = 2;
-            Stroke stroke = new Stroke { Renderer = line };
+            // LineRenderer 与 SpriteRenderer 一样由 Unity 自动完成 sRGB 转换，直接写入调色板颜色；
+            // 若额外调用 Palette.ToUnity 会把颜色压暗，导致与字形和光标颜色不一致
+            Color baseColor = CurrentColor;
+            baseColor.a = 1f;
+            Stroke stroke = new Stroke { Renderer = line, BaseColor = baseColor };
             stroke.Points.Add(point);
             _strokes.Add(stroke);
             _activeStroke = stroke;
+            _appliedAlpha = StrokeAlpha();
+            ApplyStrokeColor(stroke);
             SyncRenderer(stroke);
         }
 
